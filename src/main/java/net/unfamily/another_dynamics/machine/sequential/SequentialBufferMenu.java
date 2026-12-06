@@ -14,6 +14,9 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ContainerLevelAccess;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import org.jetbrains.annotations.Nullable;
 import net.unfamily.another_dynamics.duct.FilterConcatChannel;
 import net.unfamily.another_dynamics.duct.FilterLineTextUtil;
 import net.unfamily.another_dynamics.duct.SettingsCopierFeedback;
@@ -78,14 +81,30 @@ public final class SequentialBufferMenu extends AbstractContainerMenu {
         addPlayerInventory(inv);
     }
 
-    public static SequentialBufferMenu createClient(int id, Inventory inv, FriendlyByteBuf buf) {
-        BlockPos pos = buf.readBlockPos();
-        var level = inv.player.level();
-        var be = level.getBlockEntity(pos);
+    /**
+     * Client factory. Spectator (and some open paths) can pass a null buffer — fall back to the
+     * block under the crosshair.
+     */
+    public static SequentialBufferMenu createClient(int id, Inventory inv, @Nullable FriendlyByteBuf buf) {
+        Player player = inv.player;
+        BlockPos pos = buf != null ? buf.readBlockPos() : lookedAtBlockPos(player);
+        if (pos == null) {
+            throw new IllegalStateException("Missing SequentialBuffer BlockPos for menu");
+        }
+        var be = player.level().getBlockEntity(pos);
         if (!(be instanceof SequentialBufferBlockEntity sequential)) {
             throw new IllegalStateException("Missing SequentialBufferBlockEntity at " + pos);
         }
         return new SequentialBufferMenu(id, inv, sequential);
+    }
+
+    @Nullable
+    private static BlockPos lookedAtBlockPos(Player player) {
+        HitResult hit = player.pick(player.blockInteractionRange(), 0.0F, false);
+        if (hit instanceof BlockHitResult blockHit && hit.getType() == HitResult.Type.BLOCK) {
+            return blockHit.getBlockPos();
+        }
+        return null;
     }
 
     private void addPlayerInventory(Inventory inv) {

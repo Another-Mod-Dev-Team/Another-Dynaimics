@@ -181,7 +181,15 @@ public final class SettingsCopierMenu extends AbstractContainerMenu implements U
         }
     }
 
-    public static SettingsCopierMenu createClient(int containerId, Inventory playerInventory, FriendlyByteBuf extra) {
+    /**
+     * Client factory. Spectator (and some open paths) can pass a null buffer — default to main hand
+     * and resolve the band slot locally.
+     */
+    public static SettingsCopierMenu createClient(
+            int containerId, Inventory playerInventory, @Nullable FriendlyByteBuf extra) {
+        if (extra == null) {
+            return new SettingsCopierMenu(containerId, playerInventory, InteractionHand.MAIN_HAND);
+        }
         int ho = extra.readByte() & 0xFF;
         InteractionHand hand = ho == 1 ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND;
         int bandSlot = extra.readVarInt();
