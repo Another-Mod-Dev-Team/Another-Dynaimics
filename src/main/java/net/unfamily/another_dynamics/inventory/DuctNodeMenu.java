@@ -14,6 +14,9 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import org.jetbrains.annotations.Nullable;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.inventory.ContainerLevelAccess;
@@ -174,23 +177,52 @@ public final class DuctNodeMenu extends AbstractContainerMenu implements Univers
 
     /**
      * Client-side factory: extra payload is {@code BlockPos} then face ordinal (matches {@link
-     * net.unfamily.another_dynamics.duct.DuctBlock#openDuctMenu}).
+     * net.unfamily.another_dynamics.duct.DuctBlock#openDuctMenu}). Spectator (and some open paths)
+     * can pass a null buffer — fall back to the block/face under the crosshair with safe defaults.
      */
-    public static DuctNodeMenu createClient(int containerId, Inventory playerInventory, FriendlyByteBuf extraData) {
-        BlockPos pos = extraData.readBlockPos();
-        int fo = extraData.readByte() & 0xFF;
-        Direction face = Direction.values()[Mth.clamp(fo, 0, Direction.values().length - 1)];
-        boolean alwaysOpaqueLock = extraData.readBoolean();
-        boolean componentNetworkOpaque = extraData.readBoolean();
-        String logicalId = extraData.readUtf();
-        if (logicalId.isEmpty()) {
-            logicalId = DuctIds.DEFAULT_LOGICAL_ID;
+    public static DuctNodeMenu createClient(
+            int containerId, Inventory playerInventory, @Nullable FriendlyByteBuf extraData) {
+        Player player = playerInventory.player;
+        BlockPos pos;
+        Direction face;
+        boolean alwaysOpaqueLock = false;
+        boolean componentNetworkOpaque = false;
+        String logicalId = DuctIds.DEFAULT_LOGICAL_ID;
+        int menuLayer = 0;
+        int ug = DuctGuiLayout.clampModuleSlotCount(0);
+        if (extraData != null) {
+            pos = extraData.readBlockPos();
+            int fo = extraData.readByte() & 0xFF;
+            face = Direction.values()[Mth.clamp(fo, 0, Direction.values().length - 1)];
+            alwaysOpaqueLock = extraData.readBoolean();
+            componentNetworkOpaque = extraData.readBoolean();
+            logicalId = extraData.readUtf();
+            if (logicalId.isEmpty()) {
+                logicalId = DuctIds.DEFAULT_LOGICAL_ID;
+            }
+            menuLayer = extraData.readByte() & 0xFF;
+            if (menuLayer > 1) {
+                menuLayer = 1;
+            }
+            ug = DuctGuiLayout.clampModuleSlotCount(extraData.readByte() & 0xFF);
+        } else {
+            BlockHitResult hit = lookedAtBlock(player);
+            if (hit == null) {
+                throw new IllegalStateException("Missing duct BlockPos for menu");
+            }
+            pos = hit.getBlockPos();
+            face = hit.getDirection();
         }
-        int menuLayer = extraData.readByte() & 0xFF;
-        if (menuLayer > 1) {
-            menuLayer = 1;
+        Level lvl = player.level();
+        BlockEntity be = lvl.getBlockEntity(pos);
+        if (extraData == null && be instanceof DuctBlockEntity dbe) {
+            // Spectator fallback: pull what we can from the looked-at duct BE.
+            logicalId = dbe.getLogicalDuctId();
+            if (logicalId == null || logicalId.isEmpty()) {
+                logicalId = DuctIds.DEFAULT_LOGICAL_ID;
+            }
+            ug = DuctGuiLayout.clampModuleSlotCount(dbe.moduleSlotCountForMenu());
         }
-        int ug = DuctGuiLayout.clampModuleSlotCount(extraData.readByte() & 0xFF);
         SimpleContainerData clientData = new SimpleContainerData(DuctMenuSync.COUNT);
         clientData.set(DuctMenuSync.MENU_VIEW_LAYER, menuLayer);
         List<DuctTransportKind> ordKinds =
@@ -199,9 +231,7 @@ public final class DuctNodeMenu extends AbstractContainerMenu implements Univers
         if (!ordKinds.isEmpty()) {
             clientData.set(DuctMenuSync.ACTIVE_TRANSPORT_KIND, ordKinds.getFirst().ordinal());
         }
-        Level lvl = playerInventory.player.level();
         ItemStackHandler nodeSlots;
-        BlockEntity be = lvl.getBlockEntity(pos);
         if (be instanceof DuctBlockEntity dbe) {
             nodeSlots = new DuctMenuActiveLaneSlots(dbe, face, ug);
         } else {
@@ -221,6 +251,15 @@ public final class DuctNodeMenu extends AbstractContainerMenu implements Univers
                 logicalId,
                 ug,
                 true);
+    }
+
+    @Nullable
+    private static BlockHitResult lookedAtBlock(Player player) {
+        HitResult hit = player.pick(player.blockInteractionRange(), 0.0F, false);
+        if (hit instanceof BlockHitResult blockHit && hit.getType() == HitResult.Type.BLOCK) {
+            return blockHit;
+        }
+        return null;
     }
 
     private DuctNodeMenu(
