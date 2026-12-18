@@ -34,6 +34,9 @@ public record DuctDefinition(
         String logicalId,
         Optional<String> translationKey,
         Optional<String> nodeTitle,
+        Optional<String> activationCode,
+        /** Top-level {@code auto_surge} energy forms (e.g. op_energy / zaps / unknown_flux); empty = none. */
+        Set<String> autoSurge,
         List<String> transportKinds,
         Optional<DuctItemTransportSpec> itemTransport,
         Optional<DuctFluidTransportSpec> fluidTransport,
@@ -98,6 +101,11 @@ public record DuctDefinition(
             return EnumSet.noneOf(DuctTransportKind.class);
         }
         return EnumSet.copyOf(suppressedMekKinds);
+    }
+
+    /** True when the datapack declared {@code auto_surge} containing the given energy form. */
+    public boolean hasAutoSurge(String form) {
+        return autoSurge != null && autoSurge.contains(form);
     }
 
     /** Kinds enabled for this duct, in datapack order (then stable enum fill). */

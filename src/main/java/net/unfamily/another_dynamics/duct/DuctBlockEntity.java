@@ -431,11 +431,12 @@ public final class DuctBlockEntity extends AbstractDuctBlockEntity {
                         case NONE -> 3;
                         case EXTRACTION_FILTERING -> 0;
                         case RETRIEVING_EXTRACTION -> 1;
+                        case RETRIEVER_FILTER -> 2;
                     };
             int rowBase =
                     switch (lanes.nodeMode) {
                         case EXTRACTION, FILTERING_INSERTION, RETRIEVING, NONE -> 0;
-                        case EXTRACTION_FILTERING, RETRIEVING_EXTRACTION -> 2;
+                        case EXTRACTION_FILTERING, RETRIEVING_EXTRACTION, RETRIEVER_FILTER -> 2;
                     };
             boolean off = !isFaceTransportEnabled(d) || !faceShowsTransportIconForEnabledKinds(d);
             int row = rowBase + (off ? 1 : 0);
@@ -1084,6 +1085,7 @@ public final class DuctBlockEntity extends AbstractDuctBlockEntity {
         return switch (lanes.nodeMode) {
             case RETRIEVING_EXTRACTION ->
                     extractorLane ? lanes.energyRoutingModeExtractor : lanes.energyRoutingModeRetriever;
+            case RETRIEVER_FILTER -> lanes.energyRoutingModeRetriever;
             case RETRIEVING -> lanes.energyRoutingModeRetriever;
             case EXTRACTION, EXTRACTION_FILTERING ->
                     lanes.nodeMode.isHybrid() ? lanes.energyRoutingModeExtractor : lanes.energyRoutingMode;
@@ -1097,6 +1099,7 @@ public final class DuctBlockEntity extends AbstractDuctBlockEntity {
         return switch (lanes.nodeMode) {
             case RETRIEVING_EXTRACTION ->
                     extractorLane ? lanes.unknownFluxRoutingModeExtractor : lanes.unknownFluxRoutingModeRetriever;
+            case RETRIEVER_FILTER -> lanes.unknownFluxRoutingModeRetriever;
             case RETRIEVING -> lanes.unknownFluxRoutingModeRetriever;
             case EXTRACTION, EXTRACTION_FILTERING ->
                     lanes.nodeMode.isHybrid() ? lanes.unknownFluxRoutingModeExtractor : lanes.unknownFluxRoutingMode;
@@ -1109,6 +1112,7 @@ public final class DuctBlockEntity extends AbstractDuctBlockEntity {
         return switch (lanes.nodeMode) {
             case RETRIEVING_EXTRACTION ->
                     extractorLane ? lanes.heatRoutingModeExtractor : lanes.heatRoutingModeRetriever;
+            case RETRIEVER_FILTER -> lanes.heatRoutingModeRetriever;
             case RETRIEVING -> lanes.heatRoutingModeRetriever;
             case EXTRACTION, EXTRACTION_FILTERING ->
                     lanes.nodeMode.isHybrid() ? lanes.heatRoutingModeExtractor : lanes.heatRoutingMode;
@@ -1474,6 +1478,10 @@ public final class DuctBlockEntity extends AbstractDuctBlockEntity {
                     } else if (lanes.nodeMode == NodeMode.RETRIEVING_EXTRACTION) {
                         tickRetrieverPullForFace(serverLevel, spec, dir, node);
                         tickExtractionPullForFace(serverLevel, spec, dir, node);
+                    } else if (lanes.nodeMode == NodeMode.RETRIEVER_FILTER) {
+                        // Hybrid: retrieving lane runs in tick; the filtering-insertion half is passive
+                        // (filter evaluation happens on insert acceptance).
+                        tickRetrieverPullForFace(serverLevel, spec, dir, node);
                     } else {
                         break;
                     }
@@ -1639,7 +1647,8 @@ public final class DuctBlockEntity extends AbstractDuctBlockEntity {
         }
         NodeMode destMode = destBe.getFaceLanes(s.destFace).nodeMode;
         boolean destRetriever =
-                destMode == NodeMode.RETRIEVING || destMode == NodeMode.RETRIEVING_EXTRACTION;
+                destMode == NodeMode.RETRIEVING || destMode == NodeMode.RETRIEVING_EXTRACTION
+                        || destMode == NodeMode.RETRIEVER_FILTER;
         if (!destRetriever) {
             return DuctStallKind.OUTBOUND;
         }
@@ -1811,7 +1820,8 @@ public final class DuctBlockEntity extends AbstractDuctBlockEntity {
                 if (s.destDuct.equals(worldPosition)) {
                     NodeMode destMode = getFaceLanes(s.destFace).nodeMode;
                     boolean retrieverInbound =
-                            destMode == NodeMode.RETRIEVING || destMode == NodeMode.RETRIEVING_EXTRACTION;
+                            destMode == NodeMode.RETRIEVING || destMode == NodeMode.RETRIEVING_EXTRACTION
+                                    || destMode == NodeMode.RETRIEVER_FILTER;
                     deliveryPending =
                             retrieverInbound
                                     ? finishRetrieverArrival(level, s, it)
@@ -2136,7 +2146,8 @@ public final class DuctBlockEntity extends AbstractDuctBlockEntity {
             return;
         }
 
-        if ((dm == NodeMode.FILTERING_INSERTION || dm == NodeMode.EXTRACTION_FILTERING)
+        if ((dm == NodeMode.FILTERING_INSERTION || dm == NodeMode.EXTRACTION_FILTERING
+                || dm == NodeMode.RETRIEVER_FILTER)
                 && !DuctGasFilterLogic.passesGasFiltersForBank(
                         destLanes.gas, DuctFaceNode.FilterBank.FILTER, s.stack, level)) {
             return;
@@ -3525,7 +3536,8 @@ public final class DuctBlockEntity extends AbstractDuctBlockEntity {
             }
             // No incoming reservation tracking.
             NodeMode dm = destBe.getFaceLanes(s.destFace).nodeMode;
-            if ((dm == NodeMode.FILTERING_INSERTION || dm == NodeMode.EXTRACTION_FILTERING)
+            if ((dm == NodeMode.FILTERING_INSERTION || dm == NodeMode.EXTRACTION_FILTERING
+                        || dm == NodeMode.RETRIEVER_FILTER)
                     && !destBe.passesItemFilters(
                             s.destFace,
                             chunk,
@@ -3630,7 +3642,8 @@ public final class DuctBlockEntity extends AbstractDuctBlockEntity {
             return false;
         }
         NodeMode dm2 = destBe.getFaceLanes(s.destFace).nodeMode;
-        if ((dm2 == NodeMode.FILTERING_INSERTION || dm2 == NodeMode.EXTRACTION_FILTERING)
+        if ((dm2 == NodeMode.FILTERING_INSERTION || dm2 == NodeMode.EXTRACTION_FILTERING
+                || dm2 == NodeMode.RETRIEVER_FILTER)
                 && !destBe.passesItemFilters(
                         s.destFace,
                         extracted,
@@ -4036,7 +4049,8 @@ public final class DuctBlockEntity extends AbstractDuctBlockEntity {
             return false;
         }
         NodeMode destMode = destBe.getFaceLanes(destFace).nodeMode;
-        if (destMode == NodeMode.FILTERING_INSERTION || destMode == NodeMode.EXTRACTION_FILTERING) {
+        if (destMode == NodeMode.FILTERING_INSERTION || destMode == NodeMode.EXTRACTION_FILTERING
+                || destMode == NodeMode.RETRIEVER_FILTER) {
             if (!destBe.passesItemFilters(
                     destFace,
                     overflowHead.copyWithCount(destCap),
@@ -4090,6 +4104,11 @@ public final class DuctBlockEntity extends AbstractDuctBlockEntity {
         return mode == NodeMode.EXTRACTION
                 || mode == NodeMode.EXTRACTION_FILTERING
                 || mode == NodeMode.RETRIEVING_EXTRACTION;
+    }
+
+    /** True for modes whose face accepts network-pushed items through the FILTER bank. */
+    public static boolean faceIsItemFilterInsertTarget(NodeMode mode) {
+        return mode == NodeMode.FILTERING_INSERTION || mode == NodeMode.RETRIEVER_FILTER;
     }
 
     private void recordDestInsertRejected(ServerLevel level, BlockPos destDuct, Direction destFace, ItemStack template) {
@@ -4271,7 +4290,8 @@ public final class DuctBlockEntity extends AbstractDuctBlockEntity {
                 skipReason = "can_insert"; skipItem = p;
                 if (!DuctCapHelper.canInsertIntoFace(level, dest, destFace, p)) { continue; }
                 skipReason = "dest_filter"; skipItem = p;
-                if (destMode == NodeMode.FILTERING_INSERTION || destMode == NodeMode.EXTRACTION_FILTERING) {
+                if (destMode == NodeMode.FILTERING_INSERTION || destMode == NodeMode.EXTRACTION_FILTERING
+                || destMode == NodeMode.RETRIEVER_FILTER) {
                     if (!destBe.passesItemFilters(
                             destFace,
                             p,
@@ -4849,7 +4869,8 @@ public final class DuctBlockEntity extends AbstractDuctBlockEntity {
             return false;
         }
         NodeMode destMode = destBe.getFaceLanes(destFace).nodeMode;
-        if (destMode == NodeMode.FILTERING_INSERTION || destMode == NodeMode.EXTRACTION_FILTERING) {
+        if (destMode == NodeMode.FILTERING_INSERTION || destMode == NodeMode.EXTRACTION_FILTERING
+                || destMode == NodeMode.RETRIEVER_FILTER) {
             if (!destBe.passesItemFilters(
                     destFace,
                     st.copyWithCount(destCap),
@@ -5290,8 +5311,8 @@ public final class DuctBlockEntity extends AbstractDuctBlockEntity {
                     n.routingModeRetriever = firstUsableRouting(RoutingMode.values(), def, hasItemUp);
                     any = true;
                 }
-                if (L.nodeMode == NodeMode.RETRIEVING_EXTRACTION) {
-                    n.routingMode = n.routingModeExtractor;
+                if (L.nodeMode == NodeMode.RETRIEVING_EXTRACTION || L.nodeMode == NodeMode.RETRIEVER_FILTER) {
+                    n.routingMode = n.routingModeRetriever;
                 }
             }
             if (!DuctFeaturePolicy.isUsable(def.orElse(null), DuctFeatureKeys.SPECIAL_CHANNEL, hasItemUp)) {
@@ -5320,8 +5341,8 @@ public final class DuctBlockEntity extends AbstractDuctBlockEntity {
                     fn.routingModeRetriever = firstUsableRouting(RoutingMode.values(), def, hasFluidUp);
                     any = true;
                 }
-                if (L.nodeMode == NodeMode.RETRIEVING_EXTRACTION) {
-                    fn.routingMode = fn.routingModeExtractor;
+                if (L.nodeMode == NodeMode.RETRIEVING_EXTRACTION || L.nodeMode == NodeMode.RETRIEVER_FILTER) {
+                    fn.routingMode = fn.routingModeRetriever;
                 }
             }
             if (!DuctFeaturePolicy.isUsable(def.orElse(null), DuctFeatureKeys.SPECIAL_CHANNEL, hasFluidUp)) {
@@ -5350,8 +5371,8 @@ public final class DuctBlockEntity extends AbstractDuctBlockEntity {
                     gn.routingModeRetriever = firstUsableRouting(RoutingMode.values(), def, hasGasUp);
                     any = true;
                 }
-                if (L.nodeMode == NodeMode.RETRIEVING_EXTRACTION) {
-                    gn.routingMode = gn.routingModeExtractor;
+                if (L.nodeMode == NodeMode.RETRIEVING_EXTRACTION || L.nodeMode == NodeMode.RETRIEVER_FILTER) {
+                    gn.routingMode = gn.routingModeRetriever;
                 }
             }
             if (!DuctFeaturePolicy.isUsable(def.orElse(null), DuctFeatureKeys.SPECIAL_CHANNEL, hasGasUp)) {
@@ -5444,7 +5465,7 @@ public final class DuctBlockEntity extends AbstractDuctBlockEntity {
         }
         Optional<DuctDefinition> def = ductDefinition();
         NodeMode mode = getFaceLanes(face).nodeMode;
-        boolean hybrid = mode == NodeMode.EXTRACTION_FILTERING || mode == NodeMode.RETRIEVING_EXTRACTION;
+        boolean hybrid = mode.isHybrid();
         boolean itemOn =
                 def.map(d -> d.enabledTransportKinds().contains(DuctTransportKind.ITEM)).orElse(true);
         boolean fluidOn =
@@ -5648,7 +5669,8 @@ public final class DuctBlockEntity extends AbstractDuctBlockEntity {
     }
 
     private static boolean destFaceUsesFilterAllowLimit(NodeMode destMode) {
-        return destMode == NodeMode.FILTERING_INSERTION || destMode == NodeMode.EXTRACTION_FILTERING;
+        return destMode == NodeMode.FILTERING_INSERTION || destMode == NodeMode.EXTRACTION_FILTERING
+                || destMode == NodeMode.RETRIEVER_FILTER;
     }
 
     /**
@@ -6417,7 +6439,8 @@ public final class DuctBlockEntity extends AbstractDuctBlockEntity {
                     NodeMode.FILTERING_INSERTION,
                     NodeMode.RETRIEVING,
                     NodeMode.EXTRACTION_FILTERING,
-                    NodeMode.RETRIEVING_EXTRACTION
+                    NodeMode.RETRIEVING_EXTRACTION,
+                    NodeMode.RETRIEVER_FILTER
                 };
         Optional<DuctDefinition> def = ductDefinition();
         boolean hasModule =
@@ -6453,7 +6476,8 @@ public final class DuctBlockEntity extends AbstractDuctBlockEntity {
                     NodeMode.FILTERING_INSERTION,
                     NodeMode.RETRIEVING,
                     NodeMode.EXTRACTION_FILTERING,
-                    NodeMode.RETRIEVING_EXTRACTION
+                    NodeMode.RETRIEVING_EXTRACTION,
+                    NodeMode.RETRIEVER_FILTER
                 };
         Optional<DuctDefinition> def = ductDefinition();
         boolean hasModule =

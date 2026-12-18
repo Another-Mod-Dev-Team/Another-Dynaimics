@@ -101,6 +101,8 @@ public final class DuctEnergyServerTick {
             }
             be.setChanged();
         }
+        // Auto-surge energy-form conversions (op_energy / zaps / unknown_flux), after the FE pass.
+        DuctAutoSurgeConversions.tickConversions(be, level);
     }
 
     /** Stall recovery: try to move buffered FE back into the network or to a neighbor. */

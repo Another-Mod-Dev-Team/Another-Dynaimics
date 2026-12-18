@@ -10,10 +10,11 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import net.unfamily.another_dynamics.client.transit.DuctTransitPathGeometry;
 import net.unfamily.another_dynamics.network.EnergyRayPathPayload;
-import net.unfamily.another_dynamics.registry.ModAttachments;
+
 /**
- * Client handler for energy/heat path packets: tinted dust along the duct polyline, with endpoints pulled into
- * source/destination node faces (same geometry as item/fluid transit).
+ * Client handler for energy/heat path packets. Default style renders translucent beams via
+ * {@link DuctRayRenderer}; the legacy tinted-dust particle spawn is kept behind the
+ * {@code rays.400_rayRenderStyle = PARTICLES} config for compatibility.
  */
 public final class EnergyRayClient {
     private EnergyRayClient() {}
@@ -38,7 +39,20 @@ public final class EnergyRayClient {
         })) {
             return;
         }
-        int argb = payload.argb();
+        if (DuctRayRenderer.styleUsesParticles()) {
+            renderDustParticles(level, payload.argb(), path, payload.sourceAttachFace(), payload.destAttachFace());
+        } else if (!DuctRayRenderer.styleOff()) {
+            DuctRayRenderer.addEnergyRay(payload);
+        }
+    }
+
+    /** Legacy particle visual (config PARTICLES). */
+    private static void renderDustParticles(
+            Level level,
+            int argb,
+            List<BlockPos> path,
+            net.minecraft.core.Direction sourceAttachFace,
+            net.minecraft.core.Direction destAttachFace) {
         int rgb = argb & 0xFFFFFF;
         float scale = 0.5F;
         var dust = new DustParticleOptions(rgb, scale);
@@ -46,7 +60,7 @@ public final class EnergyRayClient {
 
         DuctTransitPathGeometry.OrthogonalTransitPath ortho =
                 DuctTransitPathGeometry.buildOrthogonalTransitPath(
-                        path, path.getFirst(), payload.sourceAttachFace(), payload.destAttachFace());
+                        path, path.getFirst(), sourceAttachFace, destAttachFace);
         Vec3[] pts = ortho.points();
         if (pts.length == 0) {
             return;
@@ -62,7 +76,8 @@ public final class EnergyRayClient {
         burstAt(level, dust, rand, pts[pts.length - 1], 3);
     }
 
-    private static void spawnAlongSegment(Level level, DustParticleOptions dust, net.minecraft.util.RandomSource rand, Vec3 va, Vec3 vb) {
+    private static void spawnAlongSegment(
+            Level level, DustParticleOptions dust, net.minecraft.util.RandomSource rand, Vec3 va, Vec3 vb) {
         double len = va.distanceTo(vb);
         int steps = Math.max(2, Mth.ceil(len * 3.0));
         for (int s = 0; s <= steps; s++) {

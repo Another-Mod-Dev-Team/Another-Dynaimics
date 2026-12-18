@@ -15,7 +15,9 @@ public enum NodeMode {
     /** Pulls items from the network toward the attached inventory. */
     RETRIEVING,
     /** Hybrid: retrieves from the network into the attached inventory and also extracts into the network. */
-    RETRIEVING_EXTRACTION;
+    RETRIEVING_EXTRACTION,
+    /** Hybrid: retrieves from the network into the attached inventory and also filters items inserted through this face. */
+    RETRIEVER_FILTER;
 
     private static final NodeMode[] VALUES = values();
 
@@ -27,15 +29,17 @@ public enum NodeMode {
     }
 
     public boolean usesInsertionPriorityField() {
-        return this == NONE || this == FILTERING_INSERTION;
+        return this == NONE || this == FILTERING_INSERTION || this == RETRIEVER_FILTER;
     }
 
     public boolean usesExtractBatchField() {
-        return this == EXTRACTION || this == RETRIEVING || this == EXTRACTION_FILTERING || this == RETRIEVING_EXTRACTION;
+        return this == EXTRACTION || this == RETRIEVING || this == EXTRACTION_FILTERING || this == RETRIEVING_EXTRACTION
+                || this == RETRIEVER_FILTER;
     }
 
     public boolean usesRouting() {
-        return this == EXTRACTION || this == RETRIEVING || this == EXTRACTION_FILTERING || this == RETRIEVING_EXTRACTION;
+        return this == EXTRACTION || this == RETRIEVING || this == EXTRACTION_FILTERING || this == RETRIEVING_EXTRACTION
+                || this == RETRIEVER_FILTER;
     }
 
     /**
@@ -46,7 +50,7 @@ public enum NodeMode {
     }
 
     public boolean isHybrid() {
-        return this == EXTRACTION_FILTERING || this == RETRIEVING_EXTRACTION;
+        return this == EXTRACTION_FILTERING || this == RETRIEVING_EXTRACTION || this == RETRIEVER_FILTER;
     }
 
     /** Hybrid modes still use routing internally, but the player may not change the routing mode. */

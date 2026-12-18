@@ -5,6 +5,7 @@ import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleOptions;
+import net.minecraft.core.particles.ParticleType;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
@@ -14,8 +15,11 @@ import net.unfamily.another_dynamics.client.transit.DuctTransitPathGeometry;
 import net.unfamily.another_dynamics.network.UnknownFluxRayPathPayload;
 
 /**
- * Client handler for Unknown Flux path packets: {@code iska_lib:unknown_flux_hit} along the duct polyline.
- * Looks up the particle by id so this class does not hard-link {@code iska_lib} types.
+ * Client handler for Unknown Flux path packets. Default style renders translucent beams via
+ * {@link DuctRayRenderer} (payload now carries the tint from the duct spec); the legacy
+ * {@code iska_lib:unknown_flux_hit} particle spawn is kept behind the
+ * {@code rays.400_rayRenderStyle = PARTICLES} config. The particle is looked up by id so this
+ * class does not hard-link {@code iska_lib} types.
  */
 public final class UnknownFluxRayClient {
     private static final Identifier UNKNOWN_FLUX_HIT_ID =
@@ -43,6 +47,19 @@ public final class UnknownFluxRayClient {
         })) {
             return;
         }
+        if (DuctRayRenderer.styleUsesParticles()) {
+            renderLibParticles(level, path, payload.sourceAttachFace(), payload.destAttachFace());
+        } else if (!DuctRayRenderer.styleOff()) {
+            DuctRayRenderer.addUnknownFluxRay(payload);
+        }
+    }
+
+    /** Legacy library particle visual (config PARTICLES). */
+    private static void renderLibParticles(
+            Level level,
+            List<BlockPos> path,
+            net.minecraft.core.Direction sourceAttachFace,
+            net.minecraft.core.Direction destAttachFace) {
         ParticleOptions particle =
                 BuiltInRegistries.PARTICLE_TYPE
                         .get(UNKNOWN_FLUX_HIT_ID)
@@ -56,7 +73,7 @@ public final class UnknownFluxRayClient {
         var rand = level.getRandom();
         DuctTransitPathGeometry.OrthogonalTransitPath ortho =
                 DuctTransitPathGeometry.buildOrthogonalTransitPath(
-                        path, path.getFirst(), payload.sourceAttachFace(), payload.destAttachFace());
+                        path, path.getFirst(), sourceAttachFace, destAttachFace);
         Vec3[] pts = ortho.points();
         if (pts.length == 0) {
             return;

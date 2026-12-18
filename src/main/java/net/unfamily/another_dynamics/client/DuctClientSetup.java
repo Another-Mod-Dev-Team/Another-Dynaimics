@@ -32,6 +32,7 @@ public final class DuctClientSetup {
 
     public static void onClientSetup(FMLClientSetupEvent event) {
         NeoForge.EVENT_BUS.addListener(DuctClientSetup::onDuctDefinitionsReloaded);
+        DuctRayRenderer.registerIfNeeded();
     }
 
     private static void onDuctDefinitionsReloaded(DuctDefinitionsReloadedEvent event) {
@@ -114,7 +115,7 @@ public final class DuctClientSetup {
         DuctRenderingSupport.updateOverlaySprites(
                 spriteGetter.apply(
                         DuctRenderingSupport.blockSprite(
-                                Identifier.fromNamespaceAndPath(AnotherDynamicsMod.MOD_ID, "block/nodes"))),
+                                Identifier.fromNamespaceAndPath(AnotherDynamicsMod.MOD_ID, "block/nodes_0"))),
                 spriteGetter.apply(
                         DuctRenderingSupport.blockSprite(
                                 Identifier.fromNamespaceAndPath(AnotherDynamicsMod.MOD_ID, "block/node_buffer"))));

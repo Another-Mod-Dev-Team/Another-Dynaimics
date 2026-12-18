@@ -523,7 +523,8 @@ public final class SettingsCopierVirtualSession {
             NodeMode.FILTERING_INSERTION,
             NodeMode.RETRIEVING,
             NodeMode.EXTRACTION_FILTERING,
-            NodeMode.RETRIEVING_EXTRACTION
+            NodeMode.RETRIEVING_EXTRACTION,
+            NodeMode.RETRIEVER_FILTER
         };
         Optional<DuctDefinition> def = definition();
         int idx = 0;

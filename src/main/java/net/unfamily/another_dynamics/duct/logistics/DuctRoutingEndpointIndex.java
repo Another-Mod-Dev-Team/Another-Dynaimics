@@ -277,7 +277,8 @@ public final class DuctRoutingEndpointIndex {
                             || mode == NodeMode.FILTERING_INSERTION
                             || mode == NodeMode.EXTRACTION_FILTERING
                             || mode == NodeMode.RETRIEVING
-                            || mode == NodeMode.RETRIEVING_EXTRACTION;
+                            || mode == NodeMode.RETRIEVING_EXTRACTION
+                            || mode == NodeMode.RETRIEVER_FILTER;
             case DONOR -> mode == NodeMode.NONE || mode == NodeMode.FILTERING_INSERTION;
         };
     }

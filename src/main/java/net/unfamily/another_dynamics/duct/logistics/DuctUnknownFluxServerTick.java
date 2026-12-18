@@ -599,8 +599,42 @@ public final class DuctUnknownFluxServerTick {
         if (alpha <= 0f) {
             return false;
         }
-        ModNetwork.sendUnknownFluxRayPath(level, path, sourceAttachFace, destAttachFace);
+        // Resolve the spec tint to ARGB (default #384994, "random" supported); alpha byte from rayAlpha.
+        int argb = argbFromSpec(spec, level.getRandom());
+        if (argb == 0) {
+            return false;
+        }
+        ModNetwork.sendUnknownFluxRayPath(level, path, argb, sourceAttachFace, destAttachFace);
         return true;
+    }
+
+    /** Parses {@code rayColor} ("random" | #RRGGBB) with the spec alpha into ARGB; 0 = skip send. */
+    private static int argbFromSpec(DuctUnknownFluxTransportSpec spec, net.minecraft.util.RandomSource random) {
+        int alphaByte = Math.min(255, Math.max(0, Math.round(Math.clamp(spec.rayAlpha(), 0f, 1f) * 255f)));
+        if (alphaByte <= 0) {
+            return 0;
+        }
+        String rayColor = spec.rayColor();
+        if (rayColor == null || rayColor.isBlank()) {
+            rayColor = "#384994";
+        }
+        if (rayColor.equalsIgnoreCase("random")) {
+            int rgb = random.nextInt(0x1000000);
+            return (alphaByte << 24) | (rgb & 0xFFFFFF);
+        }
+        String s = rayColor.trim();
+        if (s.startsWith("#")) {
+            s = s.substring(1);
+        }
+        if (s.length() != 6) {
+            return 0;
+        }
+        try {
+            int rgb = Integer.parseInt(s, 16) & 0xFFFFFF;
+            return (alphaByte << 24) | rgb;
+        } catch (NumberFormatException ignored) {
+            return 0;
+        }
     }
 
     private static Vec3 midOf(List<BlockPos> path) {

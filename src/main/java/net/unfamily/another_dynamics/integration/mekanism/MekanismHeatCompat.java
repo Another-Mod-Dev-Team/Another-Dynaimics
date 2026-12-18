@@ -27,6 +27,8 @@ public final class MekanismHeatCompat {
     private static Method getTotalTemperature;
     private static Method getTotalHeatCapacity;
     private static Method handleHeat;
+    /** {@code handleHeat(double, TransactionContext)} shape (26.x API); at most one of the two is set. */
+    private static Method handleHeatTx;
 
     private MekanismHeatCompat() {}
 
@@ -46,17 +48,52 @@ public final class MekanismHeatCompat {
             Class<?> caps = Class.forName("mekanism.common.capabilities.Capabilities");
             heatBlockCapability = caps.getField("HEAT").get(null);
             Class<?> iface = Class.forName("mekanism.api.heat.IHeatHandler");
-            getTotalTemperature = iface.getMethod("getTotalTemperature");
-            getTotalHeatCapacity = iface.getMethod("getTotalHeatCapacity");
-            handleHeat = iface.getMethod("handleHeat", double.class);
+            getTotalTemperature = findFirstMethod(iface, "getTotalTemperature", "getTemperature");
+            getTotalHeatCapacity = findFirstMethod(iface, "getTotalHeatCapacity", "getHeatCapacity");
+            // IHeatHandler.handleHeat has two shapes across forks: (double) on upstream 1.21.1 and
+            // (double, TransactionContext) on the 26.x API (also used by the Version Locked fork).
+            handleHeat = findSingleDoubleMethod(iface, "handleHeat");
+            handleHeatTx = findDoubleTransactionMethod(iface, "handleHeat");
+            if (heatBlockCapability == null || (handleHeat == null && handleHeatTx == null)) {
+                heatBlockCapability = null;
+            }
         } catch (ReflectiveOperationException e) {
             heatBlockCapability = null;
         }
     }
 
+    private static Method findFirstMethod(Class<?> iface, String primary, String fallback) {
+        try {
+            return iface.getMethod(primary);
+        } catch (ReflectiveOperationException e) {
+            try {
+                return iface.getMethod(fallback);
+            } catch (ReflectiveOperationException e2) {
+                return null;
+            }
+        }
+    }
+
+    private static Method findSingleDoubleMethod(Class<?> iface, String name) {
+        try {
+            return iface.getMethod(name, double.class);
+        } catch (ReflectiveOperationException e) {
+            return null;
+        }
+    }
+
+    private static Method findDoubleTransactionMethod(Class<?> iface, String name) {
+        try {
+            Class<?> tx = Class.forName("net.neoforged.neoforge.transfer.transaction.TransactionContext");
+            return iface.getMethod(name, double.class, tx);
+        } catch (Throwable e) {
+            return null;
+        }
+    }
+
     public static boolean isHeatCapabilityAvailable() {
         resolve();
-        return heatBlockCapability != null && handleHeat != null;
+        return heatBlockCapability != null && (handleHeat != null || handleHeatTx != null);
     }
 
     @SuppressWarnings("unchecked")
@@ -99,12 +136,40 @@ public final class MekanismHeatCompat {
 
     public static void handleHeat(Object handler, double amount) {
         resolve();
-        if (handler == null || handleHeat == null) {
+        if (handler == null) {
             return;
         }
-        try {
-            handleHeat.invoke(handler, amount);
-        } catch (ReflectiveOperationException ignored) {
+        if (handleHeat != null) {
+            try {
+                handleHeat.invoke(handler, amount);
+            } catch (ReflectiveOperationException ignored) {
+            }
+            return;
+        }
+        if (handleHeatTx != null) {
+            try {
+                // 26.x shape: handleHeat(double, TransactionContext). Open a root transaction,
+                // apply the heat delta, then commit so the change lands immediately.
+                Class<?> txClass = Class.forName("net.neoforged.neoforge.transfer.transaction.Transaction");
+                Object ctx = null;
+                for (Method m : txClass.getMethods()) {
+                    if (m.getName().equals("openRoot") && m.getParameterCount() == 0) {
+                        ctx = m.invoke(null);
+                        break;
+                    }
+                }
+                if (ctx == null) {
+                    return;
+                }
+                handleHeatTx.invoke(handler, amount, ctx);
+                for (Method m : ctx.getClass().getMethods()) {
+                    if (m.getName().equals("commit") && m.getParameterCount() == 0) {
+                        m.invoke(ctx);
+                        break;
+                    }
+                }
+            } catch (Throwable ignored) {
+            }
         }
     }
 }

@@ -72,7 +72,7 @@ public final class DuctFaceNode {
     /** Routing when this face pulls from the network into storage (retrieve / hybrid retriever lane). */
     public RoutingMode routingForRetrieval(NodeMode faceMode) {
         return switch (faceMode) {
-            case RETRIEVING, RETRIEVING_EXTRACTION -> routingModeRetriever;
+            case RETRIEVING, RETRIEVING_EXTRACTION, RETRIEVER_FILTER -> routingModeRetriever;
             default -> routingMode;
         };
     }
@@ -80,7 +80,7 @@ public final class DuctFaceNode {
     /** Routing for stall / overflow resend on this face. */
     public RoutingMode routingForStallResend(NodeMode faceMode) {
         return switch (faceMode) {
-            case RETRIEVING, RETRIEVING_EXTRACTION -> routingModeRetriever;
+            case RETRIEVING, RETRIEVING_EXTRACTION, RETRIEVER_FILTER -> routingModeRetriever;
             case EXTRACTION_FILTERING -> routingModeExtractor;
             case EXTRACTION -> routingMode;
             default -> routingMode;

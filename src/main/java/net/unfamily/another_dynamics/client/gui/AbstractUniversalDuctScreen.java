@@ -805,10 +805,14 @@ public abstract class AbstractUniversalDuctScreen<M extends AbstractContainerMen
                 if (nm.isHybrid() && hybridPanel == HybridPanel.NONE) {
                     hybridPanel = (nm == NodeMode.EXTRACTION_FILTERING)
                         ? HybridPanel.EXTRACTOR
-                        : HybridPanel.RETRIEVER;
+                        : (nm == NodeMode.RETRIEVER_FILTER)
+                            ? HybridPanel.FILTERING
+                            : HybridPanel.RETRIEVER;
                     activeFilterBank = (hybridPanel == HybridPanel.EXTRACTOR)
                         ? DuctFaceNode.FilterBank.EXTRACTOR
-                        : DuctFaceNode.FilterBank.RETRIEVER;
+                        : (hybridPanel == HybridPanel.FILTERING)
+                            ? DuctFaceNode.FilterBank.FILTER
+                            : DuctFaceNode.FilterBank.RETRIEVER;
                     applySubViewVisibility();
                     return;
                 }
@@ -887,7 +891,9 @@ public abstract class AbstractUniversalDuctScreen<M extends AbstractContainerMen
                 if (nm.isHybrid() && hybridPanel == HybridPanel.NONE) {
                     hybridPanel = (nm == NodeMode.EXTRACTION_FILTERING)
                         ? HybridPanel.FILTERING
-                        : HybridPanel.EXTRACTOR;
+                        : (nm == NodeMode.RETRIEVER_FILTER)
+                            ? HybridPanel.FILTERING
+                            : HybridPanel.EXTRACTOR;
                     activeFilterBank = (hybridPanel == HybridPanel.FILTERING)
                         ? DuctFaceNode.FilterBank.FILTER
                         : DuctFaceNode.FilterBank.EXTRACTOR;
@@ -6185,6 +6191,11 @@ public abstract class AbstractUniversalDuctScreen<M extends AbstractContainerMen
                         : DuctBlockEntity.MENU_BUTTON_ROUTING_EXTRACTOR_BACK;
             }
         }
+        if (nm == NodeMode.RETRIEVER_FILTER && hybridPanel == HybridPanel.RETRIEVER) {
+            return forward
+                    ? DuctBlockEntity.MENU_BUTTON_ROUTING_RETRIEVER_FORWARD
+                    : DuctBlockEntity.MENU_BUTTON_ROUTING_RETRIEVER_BACK;
+        }
         return forward ? 1 : 11;
     }
 
@@ -6397,7 +6408,9 @@ public abstract class AbstractUniversalDuctScreen<M extends AbstractContainerMen
                 hybridPanel == HybridPanel.EXTRACTOR) ||
             (nm == NodeMode.RETRIEVING_EXTRACTION &&
                 (hybridPanel == HybridPanel.EXTRACTOR ||
-                    hybridPanel == HybridPanel.RETRIEVER));
+                    hybridPanel == HybridPanel.RETRIEVER)) ||
+            (nm == NodeMode.RETRIEVER_FILTER &&
+                hybridPanel == HybridPanel.RETRIEVER);
         boolean routingMovedUi = nm.isHybrid() && hybridPanel == HybridPanel.NONE;
         boolean routingActive = routingUsable && hybridAllowsRoutingUi;
 

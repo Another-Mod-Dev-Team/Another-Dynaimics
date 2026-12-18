@@ -370,6 +370,19 @@ public final class MekanismChemicalCompat {
             Object rl = stack.getClass().getMethod("getTypeRegistryName").invoke(stack);
             return rl != null ? rl.toString() : null;
         } catch (Throwable ignored) {
+            // 26.x API / Version Locked fork: ChemicalStack has no getTypeRegistryName(); resolve the
+            // registry key from typeHolder().unwrapKey() instead.
+            try {
+                Object holder = stack.getClass().getMethod("typeHolder").invoke(stack);
+                Object keyOpt = holder.getClass().getMethod("unwrapKey").invoke(holder);
+                if (keyOpt instanceof Optional<?> ko && ko.isPresent()) {
+                    Object key = ko.get();
+                    Object id = key.getClass().getMethod("identifier").invoke(key);
+                    return id != null ? id.toString() : null;
+                }
+            } catch (Throwable ignored2) {
+                // fall through
+            }
             return null;
         }
     }
@@ -439,7 +452,13 @@ public final class MekanismChemicalCompat {
             return 0L;
         }
         try {
-            return (long) stack.getClass().getMethod("getAmount").invoke(stack);
+            // Upstream 1.21.1 exposes getAmount(); the 26.x API (and Version Locked fork)
+            // names it amount(). Try both, preferring the 26.x one when both exist.
+            try {
+                return ((Number) stack.getClass().getMethod("amount").invoke(stack)).longValue();
+            } catch (Throwable ignored) {
+            }
+            return ((Number) stack.getClass().getMethod("getAmount").invoke(stack)).longValue();
         } catch (Throwable ignored) {
             return 0L;
         }
@@ -510,7 +529,23 @@ public final class MekanismChemicalCompat {
         try {
             Class<?> cs = Class.forName("mekanism.api.chemical.ChemicalStack");
             Class<?> holderIface = Class.forName("net.minecraft.core.Holder");
-            return cs.getConstructor(holderIface, long.class).newInstance(chemicalHolder, amount);
+            // Upstream 1.21.1 uses (Holder, long); the 26.x API (and Version Locked fork) uses (Holder, int).
+            for (Class<?> amt : new Class<?>[] {long.class, int.class}) {
+                try {
+                    return cs.getConstructor(holderIface, amt).newInstance(chemicalHolder, amount);
+                } catch (ReflectiveOperationException ignored) {
+                    // try next shape
+                }
+            }
+        } catch (Throwable ignored) {
+            return empty;
+        }
+        // Last resort: build via int ctor with clamped amount.
+        try {
+            Class<?> cs = Class.forName("mekanism.api.chemical.ChemicalStack");
+            Class<?> holderIface = Class.forName("net.minecraft.core.Holder");
+            int clamped = (int) Math.min(amount, Integer.MAX_VALUE);
+            return cs.getConstructor(holderIface, int.class).newInstance(chemicalHolder, clamped);
         } catch (Throwable ignored) {
             return empty;
         }

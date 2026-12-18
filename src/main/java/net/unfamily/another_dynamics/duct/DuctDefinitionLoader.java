@@ -51,6 +51,11 @@ public final class DuctDefinitionLoader implements PreparableReloadListener {
     private static final String LOAD_FOLDER = "load";
     private static final String DECLARE_TYPE = "another_dynamics:declare_duct";
 
+    /** Shared GSON for adjacent datapack loaders (activation registry). */
+    static Gson gson() {
+        return GSON;
+    }
+
     public DuctDefinitionLoader() {}
 
     @Override
@@ -69,6 +74,7 @@ public final class DuctDefinitionLoader implements PreparableReloadListener {
                         () -> {
                             ProfilerFiller profiler = Profiler.get();
                             profiler.push(getName());
+                            DuctActivationRegistry.reloadFromDatapack(resourceManager);
                             Map<Identifier, JsonElement> prepared = collectLoadJson(resourceManager);
                             profiler.pop();
                             return prepared;
@@ -90,6 +96,7 @@ public final class DuctDefinitionLoader implements PreparableReloadListener {
      * baking runs before the normal reload listener apply order.
      */
     public static void loadEager(ResourceManager resourceManager) {
+        DuctActivationRegistry.reloadFromDatapack(resourceManager);
         tryApplyPrepared(collectLoadJson(resourceManager));
     }
 
@@ -236,6 +243,27 @@ public final class DuctDefinitionLoader implements PreparableReloadListener {
                     nodeTitle = Optional.of(t.trim());
                 }
             }
+            // Optional activation code: while not activated the unknown_flux kind stays suppressed.
+            Optional<String> activationCode = Optional.empty();
+            if (o.has("activation_code") && o.get("activation_code").isJsonPrimitive()) {
+                String c = o.get("activation_code").getAsString();
+                if (c != null && !c.isBlank()) {
+                    activationCode = Optional.of(c.trim());
+                }
+            }
+            // Optional top-level auto_surge forms: plain array like ["op_energy","zaps","unknown_flux"].
+            // Built-in ducts do not declare op_energy/zaps; reserved for third-party datapacks.
+            java.util.LinkedHashSet<String> autoSurge = new java.util.LinkedHashSet<>();
+            if (o.has("auto_surge") && o.get("auto_surge").isJsonArray()) {
+                for (JsonElement s : o.getAsJsonArray("auto_surge")) {
+                    if (s.isJsonPrimitive()) {
+                        String f = s.getAsString();
+                        if (f != null && !f.isBlank()) {
+                            autoSurge.add(f.trim().toLowerCase(java.util.Locale.ROOT));
+                        }
+                    }
+                }
+            }
             List<String> kinds = new ArrayList<>();
             EnumSet<DuctTransportKind> suppressedMekKinds = EnumSet.noneOf(DuctTransportKind.class);
             Optional<DuctItemTransportSpec> itemTransport = Optional.empty();
@@ -280,6 +308,21 @@ public final class DuctDefinitionLoader implements PreparableReloadListener {
                             suppressedMekKinds.add(DuctTransportKind.UNKNOWN_FLUX);
                             AnotherDynamicsMod.LOGGER.warn(
                                     "Duct '{}' ({}): can_transport '{}' needs iska_lib; skipping entry",
+                                    logicalId,
+                                    e.getKey(),
+                                    dec);
+                            continue;
+                        }
+                        if (kind == DuctTransportKind.UNKNOWN_FLUX
+                                && activationCode.isPresent()
+                                && !DuctActivationRegistry.isActivated(activationCode.get())) {
+                            // Gated definition: kind registered as suppressed until the activation code
+                            // is provided via API or datapack; definition itself still loads so placed
+                            // ducts degrade consistently with the existing suppressed-kind behavior.
+                            suppressedMekKinds.add(DuctTransportKind.UNKNOWN_FLUX);
+                            AnotherDynamicsMod.LOGGER.info(
+                                    "Duct '{}' ({}): can_transport '{}' is activation-gated and not activated; "
+                                            + "kind suppressed",
                                     logicalId,
                                     e.getKey(),
                                     dec);
@@ -366,6 +409,8 @@ public final class DuctDefinitionLoader implements PreparableReloadListener {
                             logicalId,
                             translationKey,
                             nodeTitle,
+                            activationCode,
+                            Set.copyOf(autoSurge),
                             List.copyOf(kinds),
                             itemTransport,
                             fluidTransport,

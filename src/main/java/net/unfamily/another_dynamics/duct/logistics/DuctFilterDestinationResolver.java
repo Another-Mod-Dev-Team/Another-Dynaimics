@@ -134,7 +134,8 @@ public final class DuctFilterDestinationResolver {
                                     || mode == NodeMode.FILTERING_INSERTION
                                     || mode == NodeMode.EXTRACTION_FILTERING
                                     || mode == NodeMode.RETRIEVING
-                                    || mode == NodeMode.RETRIEVING_EXTRACTION);
+                                    || mode == NodeMode.RETRIEVING_EXTRACTION
+                                    || mode == NodeMode.RETRIEVER_FILTER);
             case RETRIEVE_PULL, FILTER_DONOR ->
                     node.eligibilityMode.isRetrievable()
                             && (mode == NodeMode.EXTRACTION

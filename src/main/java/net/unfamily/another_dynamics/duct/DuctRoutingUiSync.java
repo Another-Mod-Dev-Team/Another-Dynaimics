@@ -16,13 +16,14 @@ public final class DuctRoutingUiSync {
         if (nodeMode == NodeMode.RETRIEVING) {
             return RoutingSlot.RETRIEVER;
         }
-        if (nodeMode == NodeMode.RETRIEVING_EXTRACTION && hybridRetrieverPanel) {
+        if ((nodeMode == NodeMode.RETRIEVING_EXTRACTION || nodeMode == NodeMode.RETRIEVER_FILTER)
+                && hybridRetrieverPanel) {
             return RoutingSlot.RETRIEVER;
         }
         if (nodeMode == NodeMode.EXTRACTION_FILTERING && hybridExtractorPanel) {
             return RoutingSlot.EXTRACTOR;
         }
-        if (nodeMode.isHybrid() && (nodeMode == NodeMode.EXTRACTION_FILTERING || nodeMode == NodeMode.RETRIEVING_EXTRACTION)) {
+        if (nodeMode.isHybrid()) {
             if (hybridRetrieverPanel) {
                 return RoutingSlot.RETRIEVER;
             }
