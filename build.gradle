@@ -136,7 +136,7 @@ configurations {
 }
 
 dependencies {
-    def iskaLibLocalJar = file('libs/iska_lib-1.14.0.1.0.jar')
+    def iskaLibLocalJar = file('libs/iska_lib-1.15.0.0.0.jar')
     if (!iskaLibLocalJar.exists()) {
         throw new GradleException(
                 "Missing ${iskaLibLocalJar.name}. Copy the built iska_lib jar into libs/.")
@@ -158,8 +158,6 @@ dependencies {
     // compileOnly so AD compiles against IOPStorage; full jars only for local runtime testing.
     compileOnly "curse.maven:brandons-core-231382:7130990"
     compileOnly "curse.maven:draconic-evolution-223565:7584459"
-    localRuntime "curse.maven:brandons-core-231382:7130990"
-    localRuntime "curse.maven:draconic-evolution-223565:7584459"
 
     // Pipez (optional): filter import from upgrade data components; no compile-time API usage.
     localRuntime "curse.maven:pipez-443900:5609056"
