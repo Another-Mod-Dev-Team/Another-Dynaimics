@@ -160,8 +160,8 @@ dependencies {
     // Their reflection/soft-dependency code stays intact; re-enable here when 26.x artifacts exist.
     //
     // Mekanism Modern (26.x): gas + heat duct transport + modules at runtime.
-    compileOnly  "curse.maven:modern-mekanism-1850483:10227221"
-    localRuntime  "curse.maven:modern-mekanism-1850483:10227221"
+    compileOnly  "curse.maven:modern-mekanism-1850483:10097708"
+    localRuntime  "curse.maven:modern-mekanism-1850483:10097708"
     localRuntime  "curse.maven:modern-mekanism-generators-1850538:10097711"
     localRuntime  "curse.maven:modern-mekanism-tools-1850491:10097712"
     localRuntime  "curse.maven:modern-mekanism-additions-1850484:10097710"
