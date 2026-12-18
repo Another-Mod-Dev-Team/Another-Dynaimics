@@ -1,4 +1,9 @@
 {
   "replace": false,
-  "values": ["another_dynamics:netherite_nugget"]
+  "values": [
+    {
+      "id": "another_resources:netherite_nugget",
+      "required": false
+    }
+  ]
 }

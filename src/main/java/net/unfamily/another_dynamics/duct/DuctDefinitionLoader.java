@@ -227,6 +227,15 @@ public final class DuctDefinitionLoader implements PreparableReloadListener {
                     translationKey = Optional.of(s.trim());
                 }
             }
+            // Optional node screen title: lang key association or literal text (blank/missing keeps
+            // the derived {ns}.{path→.}.node key).
+            Optional<String> nodeTitle = Optional.empty();
+            if (o.has("title") && o.get("title").isJsonPrimitive()) {
+                String t = o.get("title").getAsString();
+                if (t != null && !t.isBlank()) {
+                    nodeTitle = Optional.of(t.trim());
+                }
+            }
             List<String> kinds = new ArrayList<>();
             EnumSet<DuctTransportKind> suppressedMekKinds = EnumSet.noneOf(DuctTransportKind.class);
             Optional<DuctItemTransportSpec> itemTransport = Optional.empty();
@@ -356,6 +365,7 @@ public final class DuctDefinitionLoader implements PreparableReloadListener {
                             e.getKey(),
                             logicalId,
                             translationKey,
+                            nodeTitle,
                             List.copyOf(kinds),
                             itemTransport,
                             fluidTransport,
@@ -630,9 +640,10 @@ public final class DuctDefinitionLoader implements PreparableReloadListener {
 
     private static DuctUnknownFluxTransportSpec parseUnknownFluxTransport(JsonObject to) {
         DuctEnergyTransportSpec base = parseEnergyTransport(to);
+        // Old Unknown Flux tint: #2b576c (pre nodes_0 palette rework)
         String rayColor = base.rayColor();
         if (rayColor == null || rayColor.isBlank()) {
-            rayColor = "#2b576c";
+            rayColor = "#384994";
         }
         return new DuctUnknownFluxTransportSpec(
                 base.extract(),

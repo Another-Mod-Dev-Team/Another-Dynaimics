@@ -64,9 +64,10 @@ public final class DuctBlockItem extends BlockItem {
                     InteractionResult replaceResult =
                             DuctReplaceHelper.handleShiftReplace(
                                     context.getPlayer(), level, pos, ductBE, stack, context.getHand());
-                    // Never place adjacent while Shift+duct on a duct — TRY_WITH_EMPTY_HAND would place.
+                    // TRY_WITH_EMPTY_HAND = no replace performed (identical/incompatible): proceed with
+                    // normal placement (BlockItem.useOn places adjacent).
                     if (replaceResult == InteractionResult.TRY_WITH_EMPTY_HAND) {
-                        return InteractionResult.FAIL;
+                        return super.useOn(context);
                     }
                     return replaceResult;
                 }

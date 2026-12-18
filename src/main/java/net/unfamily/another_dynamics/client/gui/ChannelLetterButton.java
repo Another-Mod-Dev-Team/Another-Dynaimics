@@ -23,6 +23,11 @@ public final class ChannelLetterButton extends AbstractWidget {
     private int value = MIN;
     /** Hub placeholder: empty cell like {@link FilterConcatChannelButton} on None (no lane letter). */
     private boolean hubPlaceholder;
+    /**
+     * Feature-locked ({@code special:channel} unusable on this duct): draws 'A' on a grey background
+     * and ignores all clicks. Distinct from {@link #hubPlaceholder}, which shows an empty cell.
+     */
+    private boolean featureLocked;
     private final @Nullable IntConsumer onClickNotifyServer;
 
     public ChannelLetterButton(int x, int y, int width, int height) {
@@ -50,6 +55,11 @@ public final class ChannelLetterButton extends AbstractWidget {
         this.hubPlaceholder = hubPlaceholder;
     }
 
+    /** When true, draws grey 'A' box (feature-locked channel) and ignores clicks. */
+    public void setFeatureLocked(boolean featureLocked) {
+        this.featureLocked = featureLocked;
+    }
+
     private void cycleForward() {
         value = value >= MAX ? MIN : value + 1;
     }
@@ -65,7 +75,7 @@ public final class ChannelLetterButton extends AbstractWidget {
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         int button = event.button();
-        if (active && visible && isValidClickButton(button) && isMouseOver(event.x(), event.y())) {
+        if (active && visible && !featureLocked && isValidClickButton(button) && isMouseOver(event.x(), event.y())) {
             playDownSound(Minecraft.getInstance().getSoundManager());
             if (event.hasShiftDown()) {
                 value = MIN;
@@ -89,6 +99,26 @@ public final class ChannelLetterButton extends AbstractWidget {
 
     @Override
     protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        if (featureLocked) {
+            // Locked on 'A': grey background, white letter, no interaction.
+            int bg = LetterPalette.backgroundArgb(0);
+            graphics.fill(getX() + 1, getY() + 1, getX() + width - 1, getY() + height - 1, bg);
+            int border = isHovered ? 0xFFFFFFFF : 0xFF303030;
+            graphics.fill(getX(), getY(), getX() + width, getY() + 1, border);
+            graphics.fill(getX(), getY() + height - 1, getX() + width, getY() + height, border);
+            graphics.fill(getX(), getY(), getX() + 1, getY() + height, border);
+            graphics.fill(getX() + width - 1, getY(), getX() + width, getY() + height, border);
+            String lockedLabel = "A";
+            int lw = Minecraft.getInstance().font.width(lockedLabel);
+            graphics.text(
+                    Minecraft.getInstance().font,
+                    lockedLabel,
+                    getX() + (width - lw) / 2,
+                    getY() + (height - 8) / 2,
+                    LetterPalette.textArgb(0),
+                    false);
+            return;
+        }
         if (hubPlaceholder) {
             int bg = LetterPalette.backgroundArgb(0);
             graphics.fill(getX() + 1, getY() + 1, getX() + width - 1, getY() + height - 1, bg);

@@ -11,7 +11,8 @@ public record DuctUnknownFluxTransportSpec(
         String rayColor,
         float rayAlpha) {
     public static DuctUnknownFluxTransportSpec fallback() {
-        return new DuctUnknownFluxTransportSpec(1000, Long.MAX_VALUE, 1, 1, "#2b576c", 0.85f);
+        // Old Unknown Flux tint: #2b576c (pre nodes_0 palette rework)
+        return new DuctUnknownFluxTransportSpec(1000, Long.MAX_VALUE, 1, 1, "#384994", 0.85f);
     }
 
     public long clampedExtract() {

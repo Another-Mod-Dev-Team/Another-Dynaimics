@@ -120,6 +120,18 @@ public abstract class AbstractUniversalDuctScreen<M extends AbstractContainerMen
                 && subView == SubView.MAIN;
     }
 
+    /**
+     * True when {@code special:channel} is unusable on this duct (disabled, or forbidden without a face
+     * module): the channel is feature-locked and fixed on 'A'. Mirrors the server-side gate on
+     * channel menu buttons.
+     */
+    private boolean channelFeatureLocked() {
+        return !DuctFeaturePolicy.isUsable(
+                DuctDefinitionRegistry.getByLogicalId(menu.getClientDuctLogicalId()).orElse(null),
+                DuctFeatureKeys.SPECIAL_CHANNEL,
+                clientFaceHasAnyModule());
+    }
+
     /** Virtual editor X/ESC returns to settings copier hub instead of closing. */
     protected boolean useSettingsCopierHubNavigation() {
         return false;
@@ -2281,7 +2293,10 @@ public abstract class AbstractUniversalDuctScreen<M extends AbstractContainerMen
         }
         int menuFlags = menu.getSyncData().get(DuctMenuSync.FLAGS);
         boolean filtersActive = (menuFlags & DuctMenuSync.FLAG_FILTERS_ACTIVE) != 0;
-        oppositeFilterListButton.active = filtersActive && !transportFilterListsLocked();
+        // Target list disabled by features/capacity: keep the nav button inactive (server would reject edits).
+        boolean oppositeListDisabled = filterListDisabled(subView != SubView.ALLOW_FILTERS);
+        oppositeFilterListButton.active =
+                filtersActive && !transportFilterListsLocked() && !oppositeListDisabled;
         oppositeFilterListButton.visible = true;
     }
 
@@ -3685,7 +3700,7 @@ public abstract class AbstractUniversalDuctScreen<M extends AbstractContainerMen
         if (channelButton != null) {
             channelButton.visible = showChannel;
             boolean hubChannelLocked = isHubChannelLocked();
-            channelButton.active = showChannel && !hubChannelLocked;
+            channelButton.active = showChannel && !hubChannelLocked && !channelFeatureLocked();
             channelButton.setHubPlaceholder(hubChannelLocked);
         }
         if (redstoneModeButton != null) {
@@ -5019,6 +5034,40 @@ public abstract class AbstractUniversalDuctScreen<M extends AbstractContainerMen
     /** Allow/deny filter lists are not used on energy/heat tabs (no item/fluid/gas filters). */
     private boolean transportFilterListsLocked() {
         return isEnergyOrHeatTransport();
+    }
+
+    /**
+     * True when the allow/deny filter list for the current mode/bank is unusable client-side: its
+     * {@code list:*} feature key is disabled, forbidden without a face module, or the effective
+     * capacity is 0. Mirrors the server-side feature/capacity gating so buttons go inactive instead
+     * of sending toggles the server would silently reject.
+     */
+    private boolean filterListDisabled(boolean allow) {
+        DuctDefinition def = DuctDefinitionRegistry.getByLogicalId(menu.getClientDuctLogicalId())
+                .orElse(null);
+        NodeMode nm = NodeMode.fromOrdinal(menu.getSyncData().get(DuctMenuSync.NODE_MODE));
+        DuctFaceNode.FilterBank bank =
+                nm.isHybrid() ? activeFilterBank : DuctFaceNode.FilterBank.EXTRACTOR;
+        String key = allow
+                ? DuctFeatureKeys.listAllowKey(nm, bank)
+                : DuctFeatureKeys.listDenyKey(nm, bank);
+        if (!DuctFeaturePolicy.isUsable(def, key, clientFaceHasAnyModule())) {
+            return true;
+        }
+        int cap = allow ? menu.filterAllowCap(false) : menu.filterDenyCap(false);
+        return cap <= 0;
+    }
+
+    /** Client mirror of the server {@code faceHasAnyModule}: any non-empty menu module slot. */
+    private boolean clientFaceHasAnyModule() {
+        if (menu instanceof DuctNodeMenu ductMenu) {
+            for (int i = 0; i < ductMenu.moduleSlotCount(); i++) {
+                if (!ductMenu.getSlot(i).getItem().isEmpty()) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     /** Energy/heat: blank deny/allow nav except on the hybrid lane selector ({@link HybridPanel#NONE}). */
@@ -6552,13 +6601,26 @@ public abstract class AbstractUniversalDuctScreen<M extends AbstractContainerMen
                     "gui.another_dynamics.duct_node.allow_list"
                 )
             );
-            denyNavButton.active = filtersActive;
-            allowNavButton.active = filtersActive;
-            listLogicButton.active = filtersActive;
+            boolean denyListDisabled = filterListDisabled(false);
+            boolean allowListDisabled = filterListDisabled(true);
+            boolean anyListDisabled = denyListDisabled || allowListDisabled;
+            denyNavButton.active = filtersActive && !denyListDisabled;
+            allowNavButton.active = filtersActive && !allowListDisabled;
+            listLogicButton.active = filtersActive && !anyListDisabled;
             boolean denyOver = menu.getClientDenyOverridesAllow(
                 activeFilterBank
             );
             listLogicButton.setMessage(listLogicButtonMessage(denyOver));
+            if (anyListDisabled) {
+                var inactive = Tooltip.create(
+                    Component.translatable(
+                        "gui.another_dynamics.duct_node.filters.tooltip.inactive"
+                    )
+                );
+                denyNavButton.setTooltip(inactive);
+                allowNavButton.setTooltip(inactive);
+                listLogicButton.setTooltip(inactive);
+            }
         } else {
             denyNavButton.setMessage(
                 Component.translatable(
@@ -6570,13 +6632,25 @@ public abstract class AbstractUniversalDuctScreen<M extends AbstractContainerMen
                     "gui.another_dynamics.duct_node.allow_list"
                 )
             );
-            denyNavButton.active = filtersActive;
-            listLogicButton.active = filtersActive;
-            allowNavButton.active = filtersActive;
+            boolean denyListDisabled = filterListDisabled(false);
+            boolean allowListDisabled = filterListDisabled(true);
+            boolean anyListDisabled = denyListDisabled || allowListDisabled;
+            denyNavButton.active = filtersActive && !denyListDisabled;
+            listLogicButton.active = filtersActive && !anyListDisabled;
+            allowNavButton.active = filtersActive && !allowListDisabled;
             boolean denyOver =
                 menu.getSyncData().get(DuctMenuSync.DENY_OVERRIDES_ALLOW) != 0;
             listLogicButton.setMessage(listLogicButtonMessage(denyOver));
-            if (filtersActive) {
+            if (anyListDisabled) {
+                var inactive = Tooltip.create(
+                    Component.translatable(
+                        "gui.another_dynamics.duct_node.filters.tooltip.inactive"
+                    )
+                );
+                denyNavButton.setTooltip(inactive);
+                allowNavButton.setTooltip(inactive);
+                listLogicButton.setTooltip(inactive);
+            } else if (filtersActive) {
                 denyNavButton.setTooltip(
                     Tooltip.create(
                         Component.translatable(
@@ -6727,12 +6801,21 @@ public abstract class AbstractUniversalDuctScreen<M extends AbstractContainerMen
         }
         if (isHubChannelLocked()) {
             channelButton.setHubPlaceholder(true);
+            channelButton.setFeatureLocked(false);
             channelButton.setTooltip(
                     Tooltip.create(
                             Component.translatable(
                                     "gui.another_dynamics.duct_node.channel_letter.hub_locked.tooltip")));
+        } else if (channelFeatureLocked()) {
+            channelButton.setHubPlaceholder(false);
+            channelButton.setFeatureLocked(true);
+            channelButton.setTooltip(
+                    Tooltip.create(
+                            Component.translatable(
+                                    "gui.another_dynamics.duct_node.channel_letter.locked.tooltip")));
         } else {
             channelButton.setHubPlaceholder(false);
+            channelButton.setFeatureLocked(false);
             channelButton.setLetterValue(
                     menu.getSyncData().get(DuctMenuSync.CHANNEL));
             MutableComponent channelTip = Component.empty();
@@ -8633,6 +8716,17 @@ public abstract class AbstractUniversalDuctScreen<M extends AbstractContainerMen
         }
     }
 
+    /**
+     * Node screen title for the currently open duct: JSON {@code title} (lang key or literal) when the
+     * definition provides one, otherwise the derived {@code {ns}.{path→.}.node} translation key.
+     */
+    private Component ductNodeTitleComponent() {
+        return DuctDefinitionRegistry.getByLogicalId(menu.getClientDuctLogicalId())
+                .map(DuctDefinition::nodeTitleComponent)
+                .orElseGet(() -> Component.translatable(
+                        DuctIds.nodeScreenTranslationKey(menu.getClientDuctLogicalId())));
+    }
+
     @Override
     protected void extractLabels(
         @NotNull GuiGraphicsExtractor graphics,
@@ -8644,16 +8738,17 @@ public abstract class AbstractUniversalDuctScreen<M extends AbstractContainerMen
                 NodeMode nmBuf = NodeMode.fromOrdinal(
                     menu.getSyncData().get(DuctMenuSync.NODE_MODE));
                 if (nmBuf.isHybrid() && hybridPanel != HybridPanel.NONE) {
-                    yield Component.translatable(
-                            switch (hybridPanel) {
-                                case EXTRACTOR -> "gui.another_dynamics.duct_node.hybrid.title.extractor";
-                                case FILTERING -> "gui.another_dynamics.duct_node.hybrid.title.filter";
-                                case RETRIEVER -> "gui.another_dynamics.duct_node.hybrid.title.retriever";
-                                default -> DuctIds.nodeScreenTranslationKey(menu.getClientDuctLogicalId());
-                            });
+                    yield switch (hybridPanel) {
+                        case EXTRACTOR -> Component.translatable(
+                                "gui.another_dynamics.duct_node.hybrid.title.extractor");
+                        case FILTERING -> Component.translatable(
+                                "gui.another_dynamics.duct_node.hybrid.title.filter");
+                        case RETRIEVER -> Component.translatable(
+                                "gui.another_dynamics.duct_node.hybrid.title.retriever");
+                        default -> ductNodeTitleComponent();
+                    };
                 }
-                yield Component.translatable(
-                        DuctIds.nodeScreenTranslationKey(menu.getClientDuctLogicalId()));
+                yield ductNodeTitleComponent();
             }
             case ADVANCED_FILTERING -> advancedFilterParentSubview == SubView.DENY_FILTERS
                     ? Component.translatable(
@@ -8710,22 +8805,17 @@ public abstract class AbstractUniversalDuctScreen<M extends AbstractContainerMen
                     menu.getSyncData().get(DuctMenuSync.NODE_MODE)
                 );
                 if (nm.isHybrid() && hybridPanel != HybridPanel.NONE) {
-                    yield Component.translatable(
-                        switch (hybridPanel) {
-                            case EXTRACTOR -> "gui.another_dynamics.duct_node.hybrid.title.extractor";
-                            case FILTERING -> "gui.another_dynamics.duct_node.hybrid.title.filter";
-                            case RETRIEVER -> "gui.another_dynamics.duct_node.hybrid.title.retriever";
-                            default -> DuctIds.nodeScreenTranslationKey(
-                                menu.getClientDuctLogicalId()
-                            );
-                        }
-                    );
+                    yield switch (hybridPanel) {
+                        case EXTRACTOR -> Component.translatable(
+                            "gui.another_dynamics.duct_node.hybrid.title.extractor");
+                        case FILTERING -> Component.translatable(
+                            "gui.another_dynamics.duct_node.hybrid.title.filter");
+                        case RETRIEVER -> Component.translatable(
+                            "gui.another_dynamics.duct_node.hybrid.title.retriever");
+                        default -> ductNodeTitleComponent();
+                    };
                 }
-                yield Component.translatable(
-                    DuctIds.nodeScreenTranslationKey(
-                        menu.getClientDuctLogicalId()
-                    )
-                );
+                yield ductNodeTitleComponent();
             }
         };
         int titleWidth = this.font.width(titleComponent);
