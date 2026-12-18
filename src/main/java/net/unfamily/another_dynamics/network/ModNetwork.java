@@ -893,11 +893,6 @@ public final class ModNetwork {
         if (level == null || ductPath == null || ductPath.isEmpty()) {
             return;
         }
-        // OFF style: no ray visuals at all, skip the packet server-side.
-        if (net.unfamily.another_dynamics.Config.rayRenderStyle()
-                == net.unfamily.another_dynamics.Config.RayRenderStyle.OFF) {
-            return;
-        }
         var payload = new EnergyRayPathPayload(ductPath, argb, sourceAttachFace, destAttachFace);
         double r2 = 64.0 * 64.0;
         for (ServerPlayer p : level.players()) {
@@ -914,11 +909,6 @@ public final class ModNetwork {
             @org.jetbrains.annotations.Nullable net.minecraft.core.Direction sourceAttachFace,
             @org.jetbrains.annotations.Nullable net.minecraft.core.Direction destAttachFace) {
         if (level == null || ductPath == null || ductPath.isEmpty()) {
-            return;
-        }
-        // OFF style: no ray visuals at all, skip the packet server-side.
-        if (net.unfamily.another_dynamics.Config.rayRenderStyle()
-                == net.unfamily.another_dynamics.Config.RayRenderStyle.OFF) {
             return;
         }
         var payload = new UnknownFluxRayPathPayload(ductPath, argb, sourceAttachFace, destAttachFace);

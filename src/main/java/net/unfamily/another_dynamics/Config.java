@@ -4,16 +4,7 @@ import net.neoforged.neoforge.common.ModConfigSpec;
 
 public final class Config {
     private static final ModConfigSpec.Builder BUILDER = new ModConfigSpec.Builder();
-
-    /** Visual style for energy/heat/Unknown Flux transport rays. */
-    public enum RayRenderStyle {
-        /** Client translucent beams (default, cheap). */
-        BEAMS,
-        /** Legacy per-tick particle spawns (laggy, kept for compatibility). */
-        PARTICLES,
-        /** No visuals; the server also stops sending ray packets. */
-        OFF
-    }
+    private static final ModConfigSpec.Builder CLIENT_BUILDER = new ModConfigSpec.Builder();
 
     public static final ModConfigSpec.BooleanValue FILTER_SYNC_DEBUG;
     public static final ModConfigSpec.BooleanValue DUCT_TRANSIT_DEBUG;
@@ -40,11 +31,9 @@ public final class Config {
     public static final ModConfigSpec.IntValue SEQUENTIAL_TASKS;
     public static final ModConfigSpec.IntValue SEQUENCE_STEP_COUNT;
 
-    /** Client/server visual style for energy/heat/Unknown Flux path rays. */
-    public static final ModConfigSpec.EnumValue<RayRenderStyle> RAY_RENDER_STYLE;
-
-    /** Full beam tube thickness in blocks (beams style; junction cubes scale 1.2x). */
-    public static final ModConfigSpec.DoubleValue RAY_BEAM_THICKNESS;
+    // Client config — keys 0xx (ray visuals). Client-side only, no server sync.
+    /** Client ray lifetime in ticks before fade-out begins. */
+    public static final ModConfigSpec.IntValue RAY_TTL_TICKS;
 
     /** Energy form conversion rate fallbacks (used when the source mod exposes no rate method). */
     public static final ModConfigSpec.LongValue ZAPS_FE_RATE_FALLBACK;
@@ -146,21 +135,6 @@ public final class Config {
                         .defineInRange("301_sequenceStepCount", 50, 1, Integer.MAX_VALUE);
         BUILDER.pop();
 
-        BUILDER.comment("Duct ray visuals (energy/heat/Unknown Flux)").push("rays");
-        RAY_RENDER_STYLE =
-                BUILDER.comment(
-                                "Visual style for energy/heat/Unknown Flux transport rays: "
-                                        + "BEAMS = client translucent beams (cheap, replaces particles), "
-                                        + "PARTICLES = legacy per-tick particle spawns (laggy), "
-                                        + "OFF = no visuals and the server stops sending ray packets.")
-                        .defineEnum("400_rayRenderStyle", RayRenderStyle.BEAMS);
-        RAY_BEAM_THICKNESS =
-                BUILDER.comment(
-                                "Full beam tube thickness in blocks for the BEAMS style (square section; "
-                                        + "corner junction cubes scale 1.2x). Ignored by the particles style.")
-                        .defineInRange("401_rayBeamThickness", 0.11, 0.03, 0.30);
-        BUILDER.pop();
-
         BUILDER.comment("Energy form conversion fallback rates (auto_surge)").push("energy_conversion");
         ZAPS_FE_RATE_FALLBACK =
                 BUILDER.comment(
@@ -169,9 +143,19 @@ public final class Config {
                                         + "whose declare_duct JSON declares auto_surge containing \"zaps\".")
                         .defineInRange("500_zapsFeRateFallback", 4L, 1L, Long.MAX_VALUE);
         BUILDER.pop();
+
+        CLIENT_BUILDER.comment("Duct ray visuals (energy/heat/Unknown Flux)").push("rays");
+        RAY_TTL_TICKS =
+                CLIENT_BUILDER.comment(
+                                "Client ray lifetime in ticks. While a flow keeps re-sending paths the ray "
+                                        + "stays at full alpha; when the flow stops it fades out over the last 5 ticks. "
+                                        + "0 disables ray rendering entirely (no beams).")
+                        .defineInRange("010_rayTtlTicks", 30, 0, 120);
+        CLIENT_BUILDER.pop();
     }
 
     static final ModConfigSpec SPEC = BUILDER.build();
+    static final ModConfigSpec CLIENT_SPEC = CLIENT_BUILDER.build();
 
     /** Effective stall slot count from config (clamped). */
     public static int ductStallSlots() {
@@ -214,14 +198,14 @@ public final class Config {
         return Math.max(1L, DUCT_JOB_TICK_BUDGET_MS.get()) * 1_000_000L;
     }
 
-    /** Configured ray visual style (BEAMS default; OFF also stops server ray packets). */
-    public static RayRenderStyle rayRenderStyle() {
-        return RAY_RENDER_STYLE.get();
+    /** Client ray lifetime in ticks (fade-out covers the final 5 ticks); 0 disables rays. */
+    public static int rayTtlTicks() {
+        return Math.max(0, RAY_TTL_TICKS.get());
     }
 
-    /** Full beam tube thickness in blocks (beams style; junction cubes scale 1.2x). */
-    public static double rayBeamThickness() {
-        return RAY_BEAM_THICKNESS.get();
+    /** True when ray rendering is enabled (ray TTL config > 0). */
+    public static boolean rayRenderEnabled() {
+        return rayTtlTicks() > 0;
     }
 
     /** FE-per-Zaps fallback when FTB IC exposes no rate method (auto_surge "zaps"). */
