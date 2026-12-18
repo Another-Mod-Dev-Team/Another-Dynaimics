@@ -140,7 +140,8 @@ public final class DuctFilterDestinationResolver {
                     node.eligibilityMode.isRetrievable()
                             && (mode == NodeMode.EXTRACTION
                                     || mode == NodeMode.EXTRACTION_FILTERING
-                                    || mode == NodeMode.RETRIEVING_EXTRACTION);
+                                    || mode == NodeMode.RETRIEVING_EXTRACTION
+                                    || mode == NodeMode.RETRIEVER_FILTER);
         };
     }
 

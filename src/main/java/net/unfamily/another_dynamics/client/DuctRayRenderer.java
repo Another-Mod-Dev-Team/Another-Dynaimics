@@ -12,8 +12,9 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.rendertype.RenderSetup;
 import net.minecraft.client.renderer.rendertype.RenderType;
-import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -24,19 +25,35 @@ import net.unfamily.another_dynamics.network.EnergyRayPathPayload;
 import net.unfamily.another_dynamics.network.UnknownFluxRayPathPayload;
 
 /**
- * Client renderer for energy/heat/Unknown Flux path rays as translucent beams instead of particles.
+ * Client renderer for energy/heat/Unknown Flux path rays as translucent tubes instead of particles.
  * <p>
  * Payload handlers feed short-lived ray entries here (polyline + ARGB); the typed level render event
- * {@code AfterTranslucentBlocks} draws each segment as a camera-facing filled quad (debug quads
- * position+color format). Entries expire after a few ticks, so repeated sends along the same path
- * keep the beam alive while alpha fades near expiry. The event pose stack is translated by
- * {@code -camera} (iskalib marker convention); vertices go through the pose.
+ * {@code AfterTranslucentBlocks} draws each axis-aligned polyline segment as a square-section tube
+ * (4 fixed side faces, no view dependence) through the custom {@link #BEAM} type (QUADS
+ * position+color; LEQUAL depth test, no depth write, no cull and no debug z-layering so tubes stay
+ * inside the duct bore). Corners where the axis changes get a slightly larger junction cube so
+ * consecutive tube faces join seamlessly; open tube ends are closed with small caps. Entries expire
+ * after a few ticks, so repeated sends along the same path keep the beam alive while alpha fades
+ * near expiry. The event pose stack is translated by {@code -camera} (iskalib marker convention);
+ * vertices go through the pose.
  */
 public final class DuctRayRenderer {
+    /**
+     * Custom translucent QUADS beam type built on the debug-quads pipeline (LEQUAL depth test,
+     * no depth write, no cull) but deliberately without the debug z-layering transform, so beams
+     * render inside the duct bore instead of floating above the duct wall.
+     */
+    private static final RenderType BEAM = RenderType.create(
+        "another_dynamics_duct_beam",
+        RenderSetup.builder(RenderPipelines.DEBUG_QUADS)
+            .sortOnUpload()
+            .createRenderSetup()
+    );
+
     /** Ray lifetime in client ticks; server sends every few ticks, expiry yields a fade-out. */
     private static final int RAY_TTL_TICKS = 12;
-    /** Beam cross-section (full thickness) in blocks. */
-    private static final float BEAM_THICKNESS = 0.08f;
+    /** Junction cube scale relative to the tube half-thickness (rubber-join look at corners). */
+    private static final float JUNCTION_SCALE = 1.2f;
     /** Alpha multiplier relative to the payload alpha, so beams stay subtle. */
     private static final float BEAM_ALPHA_SCALE = 0.55f;
     /** Hard cap on simultaneous rays to avoid unbounded growth under pathological traffic. */
@@ -158,84 +175,128 @@ public final class DuctRayRenderer {
         PoseStack.Pose pose = poseStack.last();
 
         MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
-        // QUADS + no cull so thin beams remain visible from any angle (iskalib marker convention).
-        RenderType type = RenderTypes.debugQuads();
-        VertexConsumer consumer = buffers.getBuffer(type);
+        // Custom QUADS beam type: depth-tested without debug z-layering so beams hide behind
+        // blocks like the particles did and stay inside the duct bore.
+        VertexConsumer consumer = buffers.getBuffer(BEAM);
+        // Half thickness of the square section, resolved once per frame from config.
+        float h = (float) (net.unfamily.another_dynamics.Config.rayBeamThickness() / 2.0);
 
         try {
             for (RayEntry ray : live) {
                 long remaining = ray.expireGameTime() - now;
                 float lifeFrac = Mth.clamp(remaining / (float) RAY_TTL_TICKS, 0.0f, 1.0f);
-                drawRay(pose, consumer, ray, lifeFrac);
+                drawRay(pose, consumer, ray, lifeFrac, h);
             }
-            buffers.endBatch(type);
+            buffers.endBatch(BEAM);
         } finally {
             poseStack.popPose();
         }
     }
 
-    private static void drawRay(PoseStack.Pose pose, VertexConsumer consumer, RayEntry ray, float lifeFrac) {
+    private static void drawRay(PoseStack.Pose pose, VertexConsumer consumer, RayEntry ray, float lifeFrac, float h) {
         Vec3[] pts = ray.points();
+        int argb = ray.argb();
+        float a = ((argb >>> 24) & 0xFF) / 255.0f * BEAM_ALPHA_SCALE * lifeFrac;
+        float r = ((argb >> 16) & 0xFF) / 255.0f;
+        float g = ((argb >> 8) & 0xFF) / 255.0f;
+        float b = (argb & 0xFF) / 255.0f;
+        if (a <= 0.01f) {
+            return;
+        }
         if (pts.length == 1) {
-            // Single-point path: small centered cube as the burst substitute.
-            int argb = ray.argb();
-            float a = ((argb >>> 24) & 0xFF) / 255.0f * BEAM_ALPHA_SCALE * lifeFrac;
-            float r = ((argb >> 16) & 0xFF) / 255.0f;
-            float g = ((argb >> 8) & 0xFF) / 255.0f;
-            float b = (argb & 0xFF) / 255.0f;
-            float h = BEAM_THICKNESS;
-            drawFilledCube(pose, consumer, pts[0], h, r, g, b, a);
+            // Single-point path: centered cube as the burst substitute.
+            drawFilledCube(pose, consumer, pts[0], h * JUNCTION_SCALE, r, g, b, a);
             return;
         }
+        // Tube sections for every segment; a slightly larger cube joins the tube at corners
+        // (axis changes) so consecutive fixed-orientation faces meet without visible seams.
         for (int i = 0; i < pts.length - 1; i++) {
-            drawSegment(pose, consumer, pts[i], pts[i + 1], ray.argb(), lifeFrac);
+            drawTube(pose, consumer, pts[i], pts[i + 1], h, r, g, b, a);
         }
-    }
-
-    private static void drawSegment(
-            PoseStack.Pose pose, VertexConsumer consumer, Vec3 va, Vec3 vb, int argb, float lifeFrac) {
-        int a = (argb >>> 24) & 0xFF;
-        float alpha = (a / 255.0f) * BEAM_ALPHA_SCALE * lifeFrac;
-        if (alpha <= 0.01f) {
-            return;
-        }
-        float red = ((argb >> 16) & 0xFF) / 255.0f;
-        float green = ((argb >> 8) & 0xFF) / 255.0f;
-        float blue = (argb & 0xFF) / 255.0f;
-
-        double dx = vb.x - va.x;
-        double dy = vb.y - va.y;
-        double dz = vb.z - va.z;
-        double len = Math.sqrt(dx * dx + dy * dy + dz * dz);
-        if (len < 1.0e-4) {
-            return;
-        }
-        // Face the camera: perpendicular offset from segment direction crossed with the view
-        // direction, with vertical/horizontal fallbacks so the quad is never degenerate.
-        Vec3 view = eventCameraLook();
-        Vec3 dir = new Vec3(dx / len, dy / len, dz / len);
-        Vec3 side = dir.cross(view);
-        if (side.lengthSqr() < 1.0e-6) {
-            side = dir.cross(new Vec3(0.0, 1.0, 0.0));
-            if (side.lengthSqr() < 1.0e-6) {
-                side = new Vec3(1.0, 0.0, 0.0);
+        drawFilledCube(pose, consumer, pts[0], h, r, g, b, a);
+        drawFilledCube(pose, consumer, pts[pts.length - 1], h, r, g, b, a);
+        for (int i = 1; i < pts.length - 1; i++) {
+            int axisPrev = segmentAxis(pts[i - 1], pts[i]);
+            int axisNext = segmentAxis(pts[i], pts[i + 1]);
+            if (axisPrev >= 0 && axisNext >= 0 && axisPrev != axisNext) {
+                drawFilledCube(pose, consumer, pts[i], h * JUNCTION_SCALE, r, g, b, a);
             }
         }
-        side = side.normalize().scale(BEAM_THICKNESS * 0.5);
-
-        addQuad(
-                pose, consumer,
-                va.x + side.x, va.y + side.y, va.z + side.z,
-                vb.x + side.x, vb.y + side.y, vb.z + side.z,
-                vb.x - side.x, vb.y - side.y, vb.z - side.z,
-                va.x - side.x, va.y - side.y, va.z - side.z,
-                red, green, blue, alpha);
     }
 
-    private static Vec3 eventCameraLook() {
-        var cam = Minecraft.getInstance().gameRenderer.getMainCamera();
-        org.joml.Vector3fc f = cam.forwardVector();
-        return new Vec3(f.x(), f.y(), f.z());
+    /** Axis index (0=X, 1=Y, 2=Z) of an axis-aligned segment, or -1 when degenerate. */
+    private static int segmentAxis(Vec3 va, Vec3 vb) {
+        double dx = Math.abs(vb.x - va.x);
+        double dy = Math.abs(vb.y - va.y);
+        double dz = Math.abs(vb.z - va.z);
+        if (dx >= dy && dx >= dz) {
+            return dx > 1.0e-4 ? 0 : -1;
+        }
+        if (dy >= dz) {
+            return dy > 1.0e-4 ? 1 : -1;
+        }
+        return dz > 1.0e-4 ? 2 : -1;
+    }
+
+    /**
+     * Square-section tube between two points: 4 fixed side faces built from the two axes
+     * perpendicular to the segment axis. No view dependence, so parallel pipes never appear to
+     * intersect and corners stay visually continuous via junction cubes.
+     */
+    private static void drawTube(
+            PoseStack.Pose pose, VertexConsumer consumer, Vec3 va, Vec3 vb,
+            float h, float red, float green, float blue, float alpha) {
+        int axis = segmentAxis(va, vb);
+        if (axis < 0) {
+            return;
+        }
+        float dx0 = (float) va.x;
+        float dy0 = (float) va.y;
+        float dz0 = (float) va.z;
+        float dx1 = (float) vb.x;
+        float dy1 = (float) vb.y;
+        float dz1 = (float) vb.z;
+        switch (axis) {
+            case 0 -> {
+                // X-aligned: cross-section offsets on Y/Z.
+                float py = dy0 - h;
+                float my = dy0 + h;
+                float pz = dz0 - h;
+                float mz = dz0 + h;
+                // Faces perpendicular to Y (top/bottom), spanning full Z width.
+                addQuad(pose, consumer, dx0, py, pz, dx1, py, pz, dx1, py, mz, dx0, py, mz, red, green, blue, alpha);
+                addQuad(pose, consumer, dx0, my, pz, dx1, my, pz, dx1, my, mz, dx0, my, mz, red, green, blue, alpha);
+                // Faces perpendicular to Z (sides), spanning full Y width.
+                addQuad(pose, consumer, dx0, py, pz, dx1, py, pz, dx1, my, pz, dx0, my, pz, red, green, blue, alpha);
+                addQuad(pose, consumer, dx0, py, mz, dx1, py, mz, dx1, my, mz, dx0, my, mz, red, green, blue, alpha);
+            }
+            case 1 -> {
+                // Y-aligned: cross-section offsets on X/Z.
+                float px = dx0 - h;
+                float mx = dx0 + h;
+                float pz = dz0 - h;
+                float mz = dz0 + h;
+                // Faces perpendicular to X, spanning full Z width.
+                addQuad(pose, consumer, px, dy0, pz, px, dy1, pz, px, dy1, mz, px, dy0, mz, red, green, blue, alpha);
+                addQuad(pose, consumer, mx, dy0, pz, mx, dy1, pz, mx, dy1, mz, mx, dy0, mz, red, green, blue, alpha);
+                // Faces perpendicular to Z, spanning full X width.
+                addQuad(pose, consumer, px, dy0, pz, mx, dy0, pz, mx, dy0, mz, px, dy0, mz, red, green, blue, alpha);
+                addQuad(pose, consumer, px, dy1, pz, mx, dy1, pz, mx, dy1, mz, px, dy1, mz, red, green, blue, alpha);
+            }
+            default -> {
+                // Z-aligned: cross-section offsets on X/Y.
+                float px = dx0 - h;
+                float mx = dx0 + h;
+                float py = dy0 - h;
+                float my = dy0 + h;
+                // Faces perpendicular to X, spanning full Y width.
+                addQuad(pose, consumer, px, py, dz0, px, py, dz1, px, my, dz1, px, my, dz0, red, green, blue, alpha);
+                addQuad(pose, consumer, mx, py, dz0, mx, py, dz1, mx, my, dz1, mx, my, dz0, red, green, blue, alpha);
+                // Faces perpendicular to Y, spanning full X width.
+                addQuad(pose, consumer, px, py, dz0, mx, py, dz0, mx, py, dz1, px, py, dz1, red, green, blue, alpha);
+                addQuad(pose, consumer, px, my, dz0, mx, my, dz0, mx, my, dz1, px, my, dz1, red, green, blue, alpha);
+            }
+        }
     }
 
     private static void drawFilledCube(

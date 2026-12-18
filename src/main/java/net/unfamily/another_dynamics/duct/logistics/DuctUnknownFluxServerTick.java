@@ -580,12 +580,8 @@ public final class DuctUnknownFluxServerTick {
                 fromDuct.equals(toDuct)
                         ? Optional.of(List.of(fromDuct))
                         : DuctNetworkCache.shortestPath(level, fromDuct, toDuct, DuctNetworkType.UNKNOWN_FLUX);
-        if (pathOpt.isEmpty()) {
-            if (!fromDuct.equals(toDuct)
-                    && DuctNetworkCache.connectedDucts(level, fromDuct, DuctNetworkType.UNKNOWN_FLUX).contains(toDuct)) {
-                pathOpt = Optional.of(List.of(fromDuct, toDuct));
-            }
-        }
+        // No straight-line fallback: an empty shortest path means the ducts are not routed
+        // together, so no beam must be drawn (avoids ghost beams across separate networks).
         if (pathOpt.isEmpty()) {
             return false;
         }

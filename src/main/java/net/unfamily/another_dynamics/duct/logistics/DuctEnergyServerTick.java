@@ -101,7 +101,7 @@ public final class DuctEnergyServerTick {
             }
             be.setChanged();
         }
-        // Auto-surge energy-form conversions (op_energy / zaps / unknown_flux), after the FE pass.
+        // Auto-surge energy-form conversions (op_energy / zaps), after the FE pass.
         DuctAutoSurgeConversions.tickConversions(be, level);
     }
 
@@ -577,12 +577,8 @@ public final class DuctEnergyServerTick {
                 fromDuct.equals(toDuct)
                         ? Optional.of(List.of(fromDuct))
                         : DuctNetworkCache.shortestPath(level, fromDuct, toDuct, DuctNetworkType.ENERGY);
-        if (pathOpt.isEmpty()) {
-            if (!fromDuct.equals(toDuct)
-                    && DuctNetworkCache.connectedDucts(level, fromDuct, DuctNetworkType.ENERGY).contains(toDuct)) {
-                pathOpt = Optional.of(List.of(fromDuct, toDuct));
-            }
-        }
+        // No straight-line fallback: an empty shortest path means the ducts are not routed
+        // together, so no beam must be drawn (avoids ghost beams across separate networks).
         if (pathOpt.isEmpty()) {
             return false;
         }

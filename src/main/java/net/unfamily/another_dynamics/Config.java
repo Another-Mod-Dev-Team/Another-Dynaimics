@@ -43,9 +43,11 @@ public final class Config {
     /** Client/server visual style for energy/heat/Unknown Flux path rays. */
     public static final ModConfigSpec.EnumValue<RayRenderStyle> RAY_RENDER_STYLE;
 
+    /** Full beam tube thickness in blocks (beams style; junction cubes scale 1.2x). */
+    public static final ModConfigSpec.DoubleValue RAY_BEAM_THICKNESS;
+
     /** Energy form conversion rate fallbacks (used when the source mod exposes no rate method). */
     public static final ModConfigSpec.LongValue ZAPS_FE_RATE_FALLBACK;
-    public static final ModConfigSpec.LongValue UNKNOWN_FLUX_FE_RATE_FALLBACK;
 
     static {
         BUILDER.comment("Developer diagnostics").push("dev");
@@ -152,6 +154,11 @@ public final class Config {
                                         + "PARTICLES = legacy per-tick particle spawns (laggy), "
                                         + "OFF = no visuals and the server stops sending ray packets.")
                         .defineEnum("400_rayRenderStyle", RayRenderStyle.BEAMS);
+        RAY_BEAM_THICKNESS =
+                BUILDER.comment(
+                                "Full beam tube thickness in blocks for the BEAMS style (square section; "
+                                        + "corner junction cubes scale 1.2x). Ignored by the particles style.")
+                        .defineInRange("401_rayBeamThickness", 0.11, 0.03, 0.30);
         BUILDER.pop();
 
         BUILDER.comment("Energy form conversion fallback rates (auto_surge)").push("energy_conversion");
@@ -161,12 +168,6 @@ public final class Config {
                                         + "conversion rate (ZapFEConversion.rate()). Only consulted for ducts "
                                         + "whose declare_duct JSON declares auto_surge containing \"zaps\".")
                         .defineInRange("500_zapsFeRateFallback", 4L, 1L, Long.MAX_VALUE);
-        UNKNOWN_FLUX_FE_RATE_FALLBACK =
-                BUILDER.comment(
-                                "FE per Unknown Flux used when the iskalib config does not define a rate. "
-                                        + "Only consulted for ducts whose declare_duct JSON declares auto_surge "
-                                        + "containing \"unknown_flux\".")
-                        .defineInRange("501_unknownFluxFeRateFallback", 1L, 1L, Long.MAX_VALUE);
         BUILDER.pop();
     }
 
@@ -218,14 +219,14 @@ public final class Config {
         return RAY_RENDER_STYLE.get();
     }
 
+    /** Full beam tube thickness in blocks (beams style; junction cubes scale 1.2x). */
+    public static double rayBeamThickness() {
+        return RAY_BEAM_THICKNESS.get();
+    }
+
     /** FE-per-Zaps fallback when FTB IC exposes no rate method (auto_surge "zaps"). */
     public static long zapsFeRateFallback() {
         return ZAPS_FE_RATE_FALLBACK.get();
-    }
-
-    /** FE-per-Unknown-Flux fallback when iskalib exposes no rate (auto_surge "unknown_flux"). */
-    public static long unknownFluxFeRateFallback() {
-        return UNKNOWN_FLUX_FE_RATE_FALLBACK.get();
     }
 
     /**

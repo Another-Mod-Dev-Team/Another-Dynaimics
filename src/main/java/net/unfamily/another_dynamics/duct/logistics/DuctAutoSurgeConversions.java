@@ -4,23 +4,19 @@ import java.lang.reflect.Method;
 
 import org.jetbrains.annotations.Nullable;
 
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.neoforged.neoforge.capabilities.Capabilities;
-import net.minecraft.core.BlockPos;
 import net.neoforged.neoforge.transfer.energy.EnergyHandler;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.unfamily.another_dynamics.Config;
 import net.unfamily.another_dynamics.duct.DuctBlockEntity;
 import net.unfamily.another_dynamics.duct.DuctTransportKind;
-import net.unfamily.another_dynamics.integration.iskalib.IskandertLibCompat;
-import net.unfamily.another_dynamics.integration.iskalib.UnknownFluxCapabilities;
-
-import net.unfamily.iskalib.flux.IUnknownFluxStorage;
 
 /**
  * Auto-surge energy-form conversions for ducts whose {@code declare_duct} JSON declares a top-level
- * {@code auto_surge} array (e.g. {@code ["op_energy","zaps","unknown_flux"]}).
+ * {@code auto_surge} array (e.g. {@code ["op_energy","zaps"]}).
  *
  * <p>Runs after the plain-FE transport pass per face. Conversions only move energy between the
  * external handler on the face and the duct's own buffers, applying the form's FE-per-unit rate:</p>
@@ -28,9 +24,6 @@ import net.unfamily.iskalib.flux.IUnknownFluxStorage;
  *   <li><b>zaps</b> (FTB Industrial Contraptions): rate resolved by reflection from
  *       {@code ZapFEConversion.rate()} when available, else the AD config fallback
  *       {@code energy_conversion.500_zapsFeRateFallback}.</li>
- *   <li><b>unknown_flux</b>: rate from the iskalib config entry when present, else the AD config
- *       fallback {@code energy_conversion.501_unknownFluxFeRateFallback}. Moves FE between the
- *       external FE handler and the external Unknown Flux storage on the same face.</li>
  *   <li><b>op_energy</b> (Draconic Evolution, 1.21.1 only): handled by
  *       {@code DuctOpEnergyCompat} (1:1 with FE via {@code IOPStorage}; not covered here).</li>
  * </ul>
@@ -74,39 +67,6 @@ public final class DuctAutoSurgeConversions {
         return Config.zapsFeRateFallback();
     }
 
-    /** FE per Unknown Flux: iskalib config when it defines one, else AD config fallback. */
-    public static long unknownFluxFeRate() {
-        long lib = iskalibUnknownFluxFeRate();
-        return lib > 0 ? lib : Config.unknownFluxFeRateFallback();
-    }
-
-    /**
-     * iskalib-side FE-per-UF rate. The library config currently ships no such entry, so this reads
-     * the on-disk config file opportunistically; 0 = not defined (caller falls back to AD config).
-     */
-    private static long iskalibUnknownFluxFeRate() {
-        try {
-            Class<?> cfg = Class.forName("net.unfamily.iskalib.IskaLibConfig");
-            for (java.lang.reflect.Field f : cfg.getFields()) {
-                String name = f.getName().toLowerCase(java.util.Locale.ROOT);
-                if (name.contains("unknownflux") && name.contains("rate")) {
-                    Object v = f.get(null);
-                    if (v instanceof java.util.function.Supplier<?> sup) {
-                        Object val = sup.get();
-                        if (val instanceof Number n && n.longValue() > 0) {
-                            return n.longValue();
-                        }
-                    } else if (v instanceof Number n && n.longValue() > 0) {
-                        return n.longValue();
-                    }
-                }
-            }
-        } catch (Throwable ignored) {
-            // library absent or field missing
-        }
-        return 0L;
-    }
-
     private static void resolveZapsRate() {
         try {
             // FTB IC exposes ZapFEConversion.rate() as a static enum constant method.
@@ -142,8 +102,7 @@ public final class DuctAutoSurgeConversions {
      * declares. Called once per duct per energy tick, after the plain-FE pass.
      */
     public static void tickConversions(DuctBlockEntity be, ServerLevel level) {
-        if (!be.ductDefinition().map(d -> d.hasAutoSurge("unknown_flux")).orElse(false)
-                && !be.ductDefinition().map(d -> d.hasAutoSurge("zaps")).orElse(false)) {
+        if (!be.ductDefinition().map(d -> d.hasAutoSurge("zaps")).orElse(false)) {
             return;
         }
         int sm = be.getStorageMask();
@@ -154,78 +113,8 @@ public final class DuctAutoSurgeConversions {
             if (!be.isTransportKindEnabled(dir, DuctTransportKind.ENERGY)) {
                 continue;
             }
-            if (be.ductDefinition().map(d -> d.hasAutoSurge("unknown_flux")).orElse(false)) {
-                convertUnknownFluxOnFace(level, be, dir);
-            }
             if (be.ductDefinition().map(d -> d.hasAutoSurge("zaps")).orElse(false)) {
                 convertZapsOnFace(level, be, dir);
-            }
-        }
-    }
-
-    /**
-     * FE↔UF on one face: pulls FE from the external FE handler into the external UF storage (via
-     * the duct's output buffer as a staging area is not needed — direct handler-to-handler with the
-     * duct as mediator keeps buffers consistent), and vice versa.
-     */
-    private static void convertUnknownFluxOnFace(ServerLevel level, DuctBlockEntity be, Direction face) {
-        if (!IskandertLibCompat.isLoaded()) {
-            return;
-        }
-        IEnergyStorage fe = feOnFace(level, be.getBlockPos(), face);
-        IUnknownFluxStorage uf = level.getCapability(
-                UnknownFluxCapabilities.BLOCK, be.getBlockPos().relative(face), face.getOpposite());
-        if (fe == null || uf == null) {
-            return;
-        }
-        long rate = unknownFluxFeRate();
-        if (rate <= 0) {
-            return;
-        }
-        // FE -> UF: receive FE from neighbor, insert converted UF back into neighbor UF storage.
-        if (fe.canReceive() && uf.canReceiveUnknownFlux()) {
-            int feWant = 1_000_000; // bounded probe; handler clamps
-            int feGot = fe.receiveEnergy(feWant, true);
-            if (feGot > 0) {
-                long ufEquivalent = feGot / rate; // whole units only
-                if (ufEquivalent > 0) {
-                    long ufSpace = uf.getUnknownFluxSpace();
-                    long ufToMake = Math.min(ufEquivalent, Math.min(uf.getMaxUnknownFluxInsert(), ufSpace));
-                    if (ufToMake > 0) {
-                        long ufMade = uf.insertUnknownFlux(ufToMake, false);
-                        if (ufMade > 0) {
-                            int feSpent = (int) Math.min(feGot, ufMade * rate);
-                            int actually = fe.receiveEnergy(feSpent, false);
-                            if (actually <= 0) {
-                                // Roll back the speculative UF insert.
-                                uf.extractUnknownFlux(ufMade, false);
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        // UF -> FE: extract UF from neighbor UF storage, receive FE into neighbor FE storage.
-        if (uf.canExtractUnknownFlux() && fe.canExtract()) {
-            long ufAvail = Math.min(uf.getMaxUnknownFluxExtract(), uf.getUnknownFlux());
-            if (ufAvail > 0) {
-                int feSpace = fe.receiveEnergy(Integer.MAX_VALUE, true); // simulate max receivable
-                long ufEquivalent = Math.min(ufAvail, feSpace / (long) rate);
-                if (ufEquivalent > 0) {
-                    long ufGot = uf.extractUnknownFlux(ufEquivalent, false);
-                    if (ufGot > 0) {
-                        int feGain = (int) Math.min(Integer.MAX_VALUE, ufGot * rate);
-                        int inserted = fe.receiveEnergy(feGain, false);
-                        long ufConsumed = inserted / (long) rate;
-                        if (ufConsumed <= 0) {
-                            // Could not sell any FE: refund UF.
-                            uf.insertUnknownFlux(ufGot, false);
-                        } else if (ufConsumed < ufGot) {
-                            // Refund the unsold remainder.
-                            uf.insertUnknownFlux(ufGot - ufConsumed, false);
-                        }
-                    }
-                }
             }
         }
     }
