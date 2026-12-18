@@ -56,6 +56,7 @@ public final class AnotherDynamicsMod {
         modEventBus.addListener(AnotherDynamicsMod::onRegisterCapabilities);
         modEventBus.addListener(AnotherDynamicsMod::onCommonSetup);
         modContainer.registerConfig(net.neoforged.fml.config.ModConfig.Type.COMMON, Config.SPEC);
+        modContainer.registerConfig(net.neoforged.fml.config.ModConfig.Type.CLIENT, Config.CLIENT_SPEC);
 
         NeoForge.EVENT_BUS.addListener(AnotherDynamicsMod::onAddReloadListeners);
         NeoForge.EVENT_BUS.register(RemoteNodeSelectorEvents.class);
