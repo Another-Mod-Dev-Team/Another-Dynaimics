@@ -514,7 +514,7 @@ final class DuctFilterFluidRouting {
         }
         DuctFaceNode donorFluid = donorBe.getFaceLanes(donorFace).fluid;
         NodeMode donorMode = donorBe.getFaceLanes(donorFace).nodeMode;
-        if (donorMode == NodeMode.FILTERING_INSERTION
+        if ((donorMode == NodeMode.FILTERING_INSERTION || donorMode == NodeMode.RETRIEVER_FILTER)
                 && !DuctFluidFilterLogic.passesFluidFiltersForBank(
                         donorFluid,
                         DuctFaceNode.FilterBank.FILTER,

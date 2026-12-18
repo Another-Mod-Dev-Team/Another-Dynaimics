@@ -305,7 +305,7 @@ public final class DuctGasServerTick {
             DuctFaceLanes donorLanes = donorBe.getFaceLanes(donorFace);
             DuctFaceNode donorGas = donorLanes.gas;
             NodeMode donorMode = donorLanes.nodeMode;
-            if (donorMode == NodeMode.FILTERING_INSERTION
+            if ((donorMode == NodeMode.FILTERING_INSERTION || donorMode == NodeMode.RETRIEVER_FILTER)
                     && !DuctGasFilterLogic.passesGasFiltersForBank(
                             donorGas, DuctFaceNode.FilterBank.FILTER, available, level)) {
                 continue;
@@ -582,7 +582,7 @@ public final class DuctGasServerTick {
             if (MekanismChemicalCompat.isEmptyStack(sample)) {
                 continue;
             }
-            if (donorMode == NodeMode.FILTERING_INSERTION
+            if ((donorMode == NodeMode.FILTERING_INSERTION || donorMode == NodeMode.RETRIEVER_FILTER)
                     && !DuctGasFilterLogic.passesGasFiltersForBank(
                             donorGas, DuctFaceNode.FilterBank.FILTER, sample, level)) {
                 continue;
@@ -760,10 +760,12 @@ public final class DuctGasServerTick {
                 && dm != NodeMode.FILTERING_INSERTION
                 && dm != NodeMode.EXTRACTION_FILTERING
                 && dm != NodeMode.RETRIEVING
-                && dm != NodeMode.RETRIEVING_EXTRACTION) {
+                && dm != NodeMode.RETRIEVING_EXTRACTION
+                && dm != NodeMode.RETRIEVER_FILTER) {
             return false;
         }
-        if ((dm == NodeMode.FILTERING_INSERTION || dm == NodeMode.EXTRACTION_FILTERING)
+        if ((dm == NodeMode.FILTERING_INSERTION || dm == NodeMode.EXTRACTION_FILTERING
+                        || dm == NodeMode.RETRIEVER_FILTER)
                 && !DuctGasFilterLogic.passesGasFiltersForBank(
                         destLanes.gas, DuctFaceNode.FilterBank.FILTER, s.stack, level)) {
             return false;
@@ -825,12 +827,14 @@ public final class DuctGasServerTick {
         if (simulated <= 0) {
             return Optional.empty();
         }
-        if ((dm == NodeMode.FILTERING_INSERTION || dm == NodeMode.EXTRACTION_FILTERING)
+        if ((dm == NodeMode.FILTERING_INSERTION || dm == NodeMode.EXTRACTION_FILTERING
+                        || dm == NodeMode.RETRIEVER_FILTER)
                 && !DuctGasFilterLogic.passesGasFiltersForBank(
                         destNode, DuctFaceNode.FilterBank.FILTER, available, level, sourceEp)) {
             return Optional.empty();
         }
-        if (dm == NodeMode.FILTERING_INSERTION || dm == NodeMode.EXTRACTION_FILTERING) {
+        if (dm == NodeMode.FILTERING_INSERTION || dm == NodeMode.EXTRACTION_FILTERING
+                || dm == NodeMode.RETRIEVER_FILTER) {
             List<String> allowLines = destNode.bankAllowFilters(DuctFaceNode.FilterBank.FILTER);
             List<Integer> caps = destNode.bankAllowCaps(DuctFaceNode.FilterBank.FILTER);
             List<Integer> concat = destNode.bankAllowConcatChannels(DuctFaceNode.FilterBank.FILTER);
@@ -877,11 +881,13 @@ public final class DuctGasServerTick {
         if (simulated <= 0) {
             return Optional.empty();
         }
-        if ((dm == NodeMode.FILTERING_INSERTION || dm == NodeMode.EXTRACTION_FILTERING)
+        if ((dm == NodeMode.FILTERING_INSERTION || dm == NodeMode.EXTRACTION_FILTERING
+                        || dm == NodeMode.RETRIEVER_FILTER)
                 && !DuctGasFilterLogic.passesGasFiltersForBank(destNode, DuctFaceNode.FilterBank.FILTER, available, level)) {
             return Optional.empty();
         }
-        if (dm == NodeMode.FILTERING_INSERTION || dm == NodeMode.EXTRACTION_FILTERING) {
+        if (dm == NodeMode.FILTERING_INSERTION || dm == NodeMode.EXTRACTION_FILTERING
+                || dm == NodeMode.RETRIEVER_FILTER) {
             List<String> allowLines = destNode.bankAllowFilters(DuctFaceNode.FilterBank.FILTER);
             List<Integer> caps = destNode.bankAllowCaps(DuctFaceNode.FilterBank.FILTER);
             List<Integer> concat = destNode.bankAllowConcatChannels(DuctFaceNode.FilterBank.FILTER);
@@ -936,7 +942,8 @@ public final class DuctGasServerTick {
         if (simulated <= 0) {
             return Optional.empty();
         }
-        if ((dm == NodeMode.FILTERING_INSERTION || dm == NodeMode.EXTRACTION_FILTERING)
+        if ((dm == NodeMode.FILTERING_INSERTION || dm == NodeMode.EXTRACTION_FILTERING
+                        || dm == NodeMode.RETRIEVER_FILTER)
                 && !DuctGasFilterLogic.passesGasFiltersForBank(
                         destNode, DuctFaceNode.FilterBank.FILTER, tryStack, level, sourceEp)) {
             return Optional.empty();

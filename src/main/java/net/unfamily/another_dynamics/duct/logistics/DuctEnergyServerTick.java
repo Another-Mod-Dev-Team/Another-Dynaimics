@@ -239,7 +239,8 @@ public final class DuctEnergyServerTick {
                         && dm != NodeMode.FILTERING_INSERTION
                         && dm != NodeMode.EXTRACTION_FILTERING
                         && dm != NodeMode.RETRIEVING
-                        && dm != NodeMode.RETRIEVING_EXTRACTION) {
+                        && dm != NodeMode.RETRIEVING_EXTRACTION
+                        && dm != NodeMode.RETRIEVER_FILTER) {
                     continue;
                 }
                 if (!destBe.getFaceNode(df).eligibilityMode.isInsertable()) {
@@ -379,7 +380,9 @@ public final class DuctEnergyServerTick {
                     continue;
                 }
                 NodeMode dm = donorLanes.nodeMode;
-                if (dm != NodeMode.NONE && dm != NodeMode.FILTERING_INSERTION) {
+                if (dm != NodeMode.NONE
+                        && dm != NodeMode.FILTERING_INSERTION
+                        && dm != NodeMode.RETRIEVER_FILTER) {
                     continue;
                 }
                 if (!donorBe.getFaceNode(donorFace).eligibilityMode.isRetrievable()) {

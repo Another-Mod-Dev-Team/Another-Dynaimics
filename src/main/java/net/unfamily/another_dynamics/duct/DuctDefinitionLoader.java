@@ -320,6 +320,19 @@ public final class DuctDefinitionLoader implements PreparableReloadListener {
                                     dec);
                             continue;
                         }
+                        if (kind == DuctTransportKind.UNKNOWN_FLUX && !IskandertLibCompat.isUnknownFluxActivelyUsed()) {
+                            // UF API present but not claimed by any consumer mod (and bypass disabled):
+                            // keep the kind suppressed so UF-only ducts stay out of creative/world.
+                            suppressedMekKinds.add(DuctTransportKind.UNKNOWN_FLUX);
+                            AnotherDynamicsMod.LOGGER.info(
+                                    "Duct '{}' ({}): can_transport '{}' needs Unknown Flux actively used "
+                                            + "(no mod claimed it and flux.unknownFluxActivelyUsed bypass is off); "
+                                            + "kind suppressed",
+                                    logicalId,
+                                    e.getKey(),
+                                    dec);
+                            continue;
+                        }
                         if (kind == DuctTransportKind.UNKNOWN_FLUX
                                 && activationCode.isPresent()
                                 && !DuctActivationRegistry.isActivated(activationCode.get())) {

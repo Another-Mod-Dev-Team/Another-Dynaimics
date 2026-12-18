@@ -278,7 +278,7 @@ public final class DuctFluidServerTick {
             DuctFaceLanes donorLanes = donorBe.getFaceLanes(donorFace);
             DuctFaceNode donorFluid = donorLanes.fluid;
             NodeMode donorMode = donorLanes.nodeMode;
-            if (donorMode == NodeMode.FILTERING_INSERTION
+            if ((donorMode == NodeMode.FILTERING_INSERTION || donorMode == NodeMode.RETRIEVER_FILTER)
                     && !DuctFluidFilterLogic.passesFluidFiltersForBank(
                             donorFluid, DuctFaceNode.FilterBank.FILTER, available, level)) {
                 continue;
@@ -406,7 +406,7 @@ public final class DuctFluidServerTick {
             if (sample.isEmpty()) {
                 continue;
             }
-            if (donorMode == NodeMode.FILTERING_INSERTION
+            if ((donorMode == NodeMode.FILTERING_INSERTION || donorMode == NodeMode.RETRIEVER_FILTER)
                     && !DuctFluidFilterLogic.passesFluidFiltersForBank(
                             donorFluid, DuctFaceNode.FilterBank.FILTER, sample, level)) {
                 continue;
@@ -554,12 +554,14 @@ public final class DuctFluidServerTick {
         if (simulated <= 0) {
             return java.util.Optional.empty();
         }
-        if ((dm == NodeMode.FILTERING_INSERTION || dm == NodeMode.EXTRACTION_FILTERING)
+        if ((dm == NodeMode.FILTERING_INSERTION || dm == NodeMode.EXTRACTION_FILTERING
+                        || dm == NodeMode.RETRIEVER_FILTER)
                 && !DuctFluidFilterLogic.passesFluidFiltersForBank(
                         destNode, DuctFaceNode.FilterBank.FILTER, toMove, level, sourceEp)) {
             return java.util.Optional.empty();
         }
-        if (dm == NodeMode.FILTERING_INSERTION || dm == NodeMode.EXTRACTION_FILTERING) {
+        if (dm == NodeMode.FILTERING_INSERTION || dm == NodeMode.EXTRACTION_FILTERING
+                || dm == NodeMode.RETRIEVER_FILTER) {
             List<String> allowLines = destNode.bankAllowFilters(DuctFaceNode.FilterBank.FILTER);
             List<Integer> caps = destNode.bankAllowCaps(DuctFaceNode.FilterBank.FILTER);
             List<Integer> concat = destNode.bankAllowConcatChannels(DuctFaceNode.FilterBank.FILTER);
@@ -672,7 +674,8 @@ public final class DuctFluidServerTick {
         if (simulated <= 0) {
             return java.util.Optional.empty();
         }
-        if ((dm == NodeMode.FILTERING_INSERTION || dm == NodeMode.EXTRACTION_FILTERING)
+        if ((dm == NodeMode.FILTERING_INSERTION || dm == NodeMode.EXTRACTION_FILTERING
+                        || dm == NodeMode.RETRIEVER_FILTER)
                 && !DuctFluidFilterLogic.passesFluidFiltersForBank(
                         destNode, DuctFaceNode.FilterBank.FILTER, toMove, level, sourceEp)) {
             return java.util.Optional.empty();
@@ -682,7 +685,8 @@ public final class DuctFluidServerTick {
                         destNode, DuctFaceNode.FilterBank.RETRIEVER, toMove, level, sourceEp)) {
             return java.util.Optional.empty();
         }
-        if (dm == NodeMode.FILTERING_INSERTION || dm == NodeMode.EXTRACTION_FILTERING) {
+        if (dm == NodeMode.FILTERING_INSERTION || dm == NodeMode.EXTRACTION_FILTERING
+                || dm == NodeMode.RETRIEVER_FILTER) {
             List<String> allowLines = destNode.bankAllowFilters(DuctFaceNode.FilterBank.FILTER);
             List<Integer> caps = destNode.bankAllowCaps(DuctFaceNode.FilterBank.FILTER);
             List<Integer> concat = destNode.bankAllowConcatChannels(DuctFaceNode.FilterBank.FILTER);
@@ -798,10 +802,12 @@ public final class DuctFluidServerTick {
                 && dm != NodeMode.FILTERING_INSERTION
                 && dm != NodeMode.EXTRACTION_FILTERING
                 && dm != NodeMode.RETRIEVING
-                && dm != NodeMode.RETRIEVING_EXTRACTION) {
+                && dm != NodeMode.RETRIEVING_EXTRACTION
+                && dm != NodeMode.RETRIEVER_FILTER) {
             return false;
         }
-        if ((dm == NodeMode.FILTERING_INSERTION || dm == NodeMode.EXTRACTION_FILTERING)
+        if ((dm == NodeMode.FILTERING_INSERTION || dm == NodeMode.EXTRACTION_FILTERING
+                        || dm == NodeMode.RETRIEVER_FILTER)
                 && !DuctFluidFilterLogic.passesFluidFiltersForBank(
                         destLanes.fluid, DuctFaceNode.FilterBank.FILTER, s.fluid, level)) {
             return false;
@@ -854,11 +860,13 @@ public final class DuctFluidServerTick {
                 && dm != NodeMode.FILTERING_INSERTION
                 && dm != NodeMode.EXTRACTION_FILTERING
                 && dm != NodeMode.RETRIEVING
-                && dm != NodeMode.RETRIEVING_EXTRACTION) {
+                && dm != NodeMode.RETRIEVING_EXTRACTION
+                && dm != NodeMode.RETRIEVER_FILTER) {
             return;
         }
         FluidStack toMove = s.fluid.copy();
-        if ((dm == NodeMode.FILTERING_INSERTION || dm == NodeMode.EXTRACTION_FILTERING)
+        if ((dm == NodeMode.FILTERING_INSERTION || dm == NodeMode.EXTRACTION_FILTERING
+                        || dm == NodeMode.RETRIEVER_FILTER)
                 && !DuctFluidFilterLogic.passesFluidFiltersForBank(
                         destLanes.fluid, DuctFaceNode.FilterBank.FILTER, toMove, level)) {
             return;

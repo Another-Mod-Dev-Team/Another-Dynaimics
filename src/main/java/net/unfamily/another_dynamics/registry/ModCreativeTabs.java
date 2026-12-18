@@ -41,6 +41,12 @@ public final class ModCreativeTabs {
                     output.accept(ModItems.INC_MODULE_3.get().getDefaultInstance());
                     output.accept(ModItems.INC_MODULE_4.get().getDefaultInstance());
                     output.accept(ModItems.RESONANTING_CONDUCTOR.get().getDefaultInstance());
+                    output.accept(ModItems.NETHERITE_NUGGET.get().getDefaultInstance());
+                    // Unknown Flux crafting core: visible only when the UF API is actively used
+                    // (a mod claimed it, or the library config bypass is enabled).
+                    if (net.unfamily.another_dynamics.integration.iskalib.IskandertLibCompat.isUnknownFluxActivelyUsed()) {
+                        output.accept(ModItems.UNKNOWN_CONDUCTOR.get().getDefaultInstance());
+                    }
                     output.accept(ModItems.ENDER_ACCELERANT.get().getDefaultInstance());
                     output.accept(ModItems.SETTINGS_COPIER.get().getDefaultInstance());
                     output.accept(ModItems.BULKY_WRENCH.get().getDefaultInstance());

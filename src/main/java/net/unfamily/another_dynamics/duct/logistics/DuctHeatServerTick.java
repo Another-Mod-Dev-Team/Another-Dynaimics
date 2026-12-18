@@ -79,6 +79,11 @@ public final class DuctHeatServerTick {
                 RoutingMode rmE = be.heatRoutingForFace(dir, true);
                 tryRetrievePull(level, be, dir, spec, rmR, node);
                 tryExtractPush(level, be, dir, spec, rmE, node);
+            } else if (lanes.nodeMode == NodeMode.RETRIEVER_FILTER) {
+                // Passive heat face: behaves like NONE/FILTERING_INSERTION (hot side of a heat gradient).
+                if (node.eligibilityMode.isRetrievable()) {
+                    tryExtractPush(level, be, dir, spec, be.heatRoutingForFace(dir, true), node);
+                }
             } else if (lanes.nodeMode == NodeMode.NONE || lanes.nodeMode == NodeMode.FILTERING_INSERTION) {
                 if (node.eligibilityMode.isRetrievable()) {
                     tryExtractPush(level, be, dir, spec, be.heatRoutingForFace(dir, true), node);
@@ -147,7 +152,8 @@ public final class DuctHeatServerTick {
                         && dm != NodeMode.FILTERING_INSERTION
                         && dm != NodeMode.EXTRACTION_FILTERING
                         && dm != NodeMode.RETRIEVING
-                        && dm != NodeMode.RETRIEVING_EXTRACTION) {
+                        && dm != NodeMode.RETRIEVING_EXTRACTION
+                        && dm != NodeMode.RETRIEVER_FILTER) {
                     continue;
                 }
                 if (!destBe.getFaceNode(df).eligibilityMode.isInsertable()) {
@@ -269,7 +275,9 @@ public final class DuctHeatServerTick {
                     continue;
                 }
                 NodeMode dm = donorLanes.nodeMode;
-                if (dm != NodeMode.NONE && dm != NodeMode.FILTERING_INSERTION) {
+                if (dm != NodeMode.NONE
+                        && dm != NodeMode.FILTERING_INSERTION
+                        && dm != NodeMode.RETRIEVER_FILTER) {
                     continue;
                 }
                 if (!donorBe.getFaceNode(donorFace).eligibilityMode.isRetrievable()) {

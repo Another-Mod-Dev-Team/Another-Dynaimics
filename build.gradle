@@ -149,20 +149,22 @@ dependencies {
     localRuntime "curse.maven:another-config-manager-1719301:9018481"
 
     // JEI: subtype registration so all logical ducts appear in the ingredient index (same item + different components).
-    // Mekanism Version Locked needs JEI >= 29.5.0.27 (file 9751901).
+    // Modern Mekanism needs JEI >= 29.5.0.27 (file 9751901) + MezzConfig.
     compileOnly "curse.maven:jei-238222:9751901"
     localRuntime "curse.maven:jei-238222:9751901"
 
-    //required for running jei
+    // Required for running JEI.
     localRuntime "curse.maven:mezzconfig-1689768:10413302"
-
 
     // Optional integrations disabled for the 26.1.2 baseline until they ship for this loader.
     // Their reflection/soft-dependency code stays intact; re-enable here when 26.x artifacts exist.
     //
-    // Mekanism (modern 26.x): gas + heat duct transport.
+    // Mekanism Modern (26.x): gas + heat duct transport + modules at runtime.
     compileOnly  "curse.maven:modern-mekanism-1850483:10227221"
     localRuntime  "curse.maven:modern-mekanism-1850483:10227221"
+    localRuntime  "curse.maven:modern-mekanism-generators-1850538:10097711"
+    localRuntime  "curse.maven:modern-mekanism-tools-1850491:10097712"
+    localRuntime  "curse.maven:modern-mekanism-additions-1850484:10097710"
     //
     // Pipez (optional): filter import / whole-pipe Settings Copier (soft runtime).
     // localRuntime "curse.maven:pipez-443900:<26.x-fileId>"

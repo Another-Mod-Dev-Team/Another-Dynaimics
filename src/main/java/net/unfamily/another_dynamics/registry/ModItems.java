@@ -24,6 +24,11 @@ public final class ModItems {
 
     public static final DeferredItem<Item> RESONANTING_CONDUCTOR = ITEMS.registerSimpleItem("resonanting_conductor");
 
+    /** Crafting core for the Unknown Flux duct; creative visibility is UF-claim gated. */
+    public static final DeferredItem<Item> UNKNOWN_CONDUCTOR = ITEMS.registerSimpleItem("unknown_conductor");
+
+    public static final DeferredItem<Item> NETHERITE_NUGGET = ITEMS.registerSimpleItem("netherite_nugget");
+
     public static final DeferredItem<Item> ENDER_ACCELERANT = ITEMS.registerSimpleItem("ender_accellerant");
 
     /** GuideME navigation icon only (Filters page); not listed in the creative tab. */

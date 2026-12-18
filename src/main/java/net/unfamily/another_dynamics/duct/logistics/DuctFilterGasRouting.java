@@ -547,7 +547,7 @@ final class DuctFilterGasRouting {
         }
         DuctFaceNode donorGas = donorBe.getFaceLanes(donorFace).gas;
         NodeMode donorMode = donorBe.getFaceLanes(donorFace).nodeMode;
-        if (donorMode == NodeMode.FILTERING_INSERTION
+        if ((donorMode == NodeMode.FILTERING_INSERTION || donorMode == NodeMode.RETRIEVER_FILTER)
                 && !DuctGasFilterLogic.passesGasFiltersForBank(
                         donorGas,
                         DuctFaceNode.FilterBank.FILTER,
