@@ -975,6 +975,11 @@ public final class DuctBlockEntity extends AbstractDuctBlockEntity {
         if (id != null && !id.isEmpty()) {
             logicalDuctId = DuctIds.normalize(id);
             setChanged();
+            // Fresh placement: components are applied after onLoad, so re-clamp with the real definition
+            // (routing defaults would otherwise keep a mode the JSON disables/forbids).
+            if (level != null && !level.isClientSide()) {
+                clampAllFacesToDatapackRestrictions();
+            }
         }
     }
 
@@ -1220,7 +1225,11 @@ public final class DuctBlockEntity extends AbstractDuctBlockEntity {
     }
 
     public Component getScreenTitle() {
-        return Component.translatable(DuctIds.nodeScreenTranslationKey(logicalDuctId));
+        // JSON title override (lang key or literal) with derived-key fallback; title lives on the client
+        // registry too, so this stays correct for both sides.
+        return DuctDefinitionRegistry.getByLogicalId(logicalDuctId)
+                .map(DuctDefinition::nodeTitleComponent)
+                .orElseGet(() -> Component.translatable(DuctIds.nodeScreenTranslationKey(logicalDuctId)));
     }
 
     @Override
@@ -5262,15 +5271,15 @@ public final class DuctBlockEntity extends AbstractDuctBlockEntity {
             DuctFaceNode n = L.item;
             if (L.nodeMode.usesRouting()) {
                 if (!DuctFeaturePolicy.isRoutingUsable(def.orElse(null), n.routingMode, hasItemUp)) {
-                    n.routingMode = RoutingMode.NEAREST_FIRST;
+                    n.routingMode = firstUsableRouting(RoutingMode.values(), def, hasItemUp);
                     any = true;
                 }
                 if (!DuctFeaturePolicy.isRoutingUsable(def.orElse(null), n.routingModeExtractor, hasItemUp)) {
-                    n.routingModeExtractor = RoutingMode.NEAREST_FIRST;
+                    n.routingModeExtractor = firstUsableRouting(RoutingMode.values(), def, hasItemUp);
                     any = true;
                 }
                 if (!DuctFeaturePolicy.isRoutingUsable(def.orElse(null), n.routingModeRetriever, hasItemUp)) {
-                    n.routingModeRetriever = RoutingMode.NEAREST_FIRST;
+                    n.routingModeRetriever = firstUsableRouting(RoutingMode.values(), def, hasItemUp);
                     any = true;
                 }
                 if (L.nodeMode == NodeMode.RETRIEVING_EXTRACTION) {
@@ -5292,15 +5301,15 @@ public final class DuctBlockEntity extends AbstractDuctBlockEntity {
             DuctFaceNode fn = L.fluid;
             if (L.nodeMode.usesRouting()) {
                 if (!DuctFeaturePolicy.isRoutingUsable(def.orElse(null), fn.routingMode, hasFluidUp)) {
-                    fn.routingMode = RoutingMode.NEAREST_FIRST;
+                    fn.routingMode = firstUsableRouting(RoutingMode.values(), def, hasFluidUp);
                     any = true;
                 }
                 if (!DuctFeaturePolicy.isRoutingUsable(def.orElse(null), fn.routingModeExtractor, hasFluidUp)) {
-                    fn.routingModeExtractor = RoutingMode.NEAREST_FIRST;
+                    fn.routingModeExtractor = firstUsableRouting(RoutingMode.values(), def, hasFluidUp);
                     any = true;
                 }
                 if (!DuctFeaturePolicy.isRoutingUsable(def.orElse(null), fn.routingModeRetriever, hasFluidUp)) {
-                    fn.routingModeRetriever = RoutingMode.NEAREST_FIRST;
+                    fn.routingModeRetriever = firstUsableRouting(RoutingMode.values(), def, hasFluidUp);
                     any = true;
                 }
                 if (L.nodeMode == NodeMode.RETRIEVING_EXTRACTION) {
@@ -5322,15 +5331,15 @@ public final class DuctBlockEntity extends AbstractDuctBlockEntity {
             DuctFaceNode gn = L.gas;
             if (L.nodeMode.usesRouting()) {
                 if (!DuctFeaturePolicy.isRoutingUsable(def.orElse(null), gn.routingMode, hasGasUp)) {
-                    gn.routingMode = RoutingMode.NEAREST_FIRST;
+                    gn.routingMode = firstUsableRouting(RoutingMode.values(), def, hasGasUp);
                     any = true;
                 }
                 if (!DuctFeaturePolicy.isRoutingUsable(def.orElse(null), gn.routingModeExtractor, hasGasUp)) {
-                    gn.routingModeExtractor = RoutingMode.NEAREST_FIRST;
+                    gn.routingModeExtractor = firstUsableRouting(RoutingMode.values(), def, hasGasUp);
                     any = true;
                 }
                 if (!DuctFeaturePolicy.isRoutingUsable(def.orElse(null), gn.routingModeRetriever, hasGasUp)) {
-                    gn.routingModeRetriever = RoutingMode.NEAREST_FIRST;
+                    gn.routingModeRetriever = firstUsableRouting(RoutingMode.values(), def, hasGasUp);
                     any = true;
                 }
                 if (L.nodeMode == NodeMode.RETRIEVING_EXTRACTION) {
@@ -5351,30 +5360,30 @@ public final class DuctBlockEntity extends AbstractDuctBlockEntity {
             boolean hasEnergyKind = def.map(dd -> dd.enabledTransportKinds().contains(DuctTransportKind.ENERGY)).orElse(false);
             if (hasEnergyKind) {
                 if (!DuctFeaturePolicy.isRoutingUsable(def.orElse(null), L.energyRoutingMode, hasItemUp)) {
-                    L.energyRoutingMode = RoutingMode.NEAREST_FIRST;
+                    L.energyRoutingMode = firstUsableRouting(RoutingMode.values(), def, hasItemUp);
                     any = true;
                 }
                 if (!DuctFeaturePolicy.isRoutingUsable(def.orElse(null), L.energyRoutingModeExtractor, hasItemUp)) {
-                    L.energyRoutingModeExtractor = RoutingMode.NEAREST_FIRST;
+                    L.energyRoutingModeExtractor = firstUsableRouting(RoutingMode.values(), def, hasItemUp);
                     any = true;
                 }
                 if (!DuctFeaturePolicy.isRoutingUsable(def.orElse(null), L.energyRoutingModeRetriever, hasItemUp)) {
-                    L.energyRoutingModeRetriever = RoutingMode.NEAREST_FIRST;
+                    L.energyRoutingModeRetriever = firstUsableRouting(RoutingMode.values(), def, hasItemUp);
                     any = true;
                 }
             }
             boolean hasHeatKind = def.map(dd -> dd.enabledTransportKinds().contains(DuctTransportKind.HEAT)).orElse(false);
             if (hasHeatKind) {
                 if (!DuctFeaturePolicy.isRoutingUsable(def.orElse(null), L.heatRoutingMode, hasItemUp)) {
-                    L.heatRoutingMode = RoutingMode.NEAREST_FIRST;
+                    L.heatRoutingMode = firstUsableRouting(RoutingMode.values(), def, hasItemUp);
                     any = true;
                 }
                 if (!DuctFeaturePolicy.isRoutingUsable(def.orElse(null), L.heatRoutingModeExtractor, hasItemUp)) {
-                    L.heatRoutingModeExtractor = RoutingMode.NEAREST_FIRST;
+                    L.heatRoutingModeExtractor = firstUsableRouting(RoutingMode.values(), def, hasItemUp);
                     any = true;
                 }
                 if (!DuctFeaturePolicy.isRoutingUsable(def.orElse(null), L.heatRoutingModeRetriever, hasItemUp)) {
-                    L.heatRoutingModeRetriever = RoutingMode.NEAREST_FIRST;
+                    L.heatRoutingModeRetriever = firstUsableRouting(RoutingMode.values(), def, hasItemUp);
                     any = true;
                 }
             }
@@ -6512,6 +6521,20 @@ public final class DuctBlockEntity extends AbstractDuctBlockEntity {
             }
         }
         return current;
+    }
+
+    /**
+     * First routing mode usable under the datapack feature policy (enum order); fallback to the first
+     * enum value when nothing is usable. Used instead of a hardcoded {@code NEAREST_FIRST} default so
+     * ducts never sit on a mode the JSON disables/forbids.
+     */
+    private static RoutingMode firstUsableRouting(RoutingMode[] v, Optional<DuctDefinition> def, boolean hasModule) {
+        for (RoutingMode m : v) {
+            if (DuctFeaturePolicy.isRoutingUsable(def.orElse(null), m, hasModule)) {
+                return m;
+            }
+        }
+        return v.length > 0 ? v[0] : RoutingMode.NEAREST_FIRST;
     }
 
     /**

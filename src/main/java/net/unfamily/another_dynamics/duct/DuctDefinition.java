@@ -33,6 +33,7 @@ public record DuctDefinition(
         ResourceLocation dataId,
         String logicalId,
         Optional<String> translationKey,
+        Optional<String> nodeTitle,
         List<String> transportKinds,
         Optional<DuctItemTransportSpec> itemTransport,
         Optional<DuctFluidTransportSpec> fluidTransport,
@@ -74,6 +75,21 @@ public record DuctDefinition(
 
     public DuctUnknownFluxTransportSpec unknownFluxTransportOrFallback() {
         return unknownFluxTransport.orElseGet(DuctUnknownFluxTransportSpec::fallback);
+    }
+
+    /**
+     * Node screen title: JSON {@code title} (lang key or literal) when present, otherwise the derived
+     * {@code {ns}.{path→.}.node} translation key (unchanged legacy behavior). A key with no lang entry
+     * falls back to its literal text ({@code translatableWithFallback}).
+     */
+    public net.minecraft.network.chat.Component nodeTitleComponent() {
+        if (nodeTitle.isPresent() && !nodeTitle.get().isBlank()) {
+            String t = nodeTitle.get().trim();
+            // Lang key association: translated when present; otherwise shown as literal text.
+            return net.minecraft.network.chat.Component.translatableWithFallback(t, t);
+        }
+        return net.minecraft.network.chat.Component.translatable(
+                net.unfamily.another_dynamics.duct.DuctIds.nodeScreenTranslationKey(logicalId));
     }
 
     /** Mekanism kinds declared in JSON but unavailable (no Mek / support off); hub shows them disabled. */

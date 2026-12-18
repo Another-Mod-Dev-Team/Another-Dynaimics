@@ -43,6 +43,8 @@ import net.unfamily.another_dynamics.registry.ModItems;
  *   <li>For every face: used module slots must fit within the new {@link DuctDefinition#moduleSlotCount()}.</li>
  *   <li>For every face × lane (item/fluid/gas): every filter bank's current entry count must not exceed
  *       the new effective capacity (new transport spec + existing module bonuses).</li>
+ *   <li>The installed configuration must not rely on features the new duct disables/forbids
+ *       ({@code disabled_features} / {@code forbidden_features}): such replaces are rejected.</li>
  * </ol>
  *
  * <p>Triple-Shift on the same block within {@link DuctReplaceArm#ARM_TICKS}: (1) single replace, (2) project
@@ -55,7 +57,9 @@ public final class DuctReplaceHelper {
         UNKNOWN_TYPE,
         INCOMPATIBLE_TYPES,
         MODULE_SLOTS,
-        FILTER_SLOTS
+        FILTER_SLOTS,
+        /** New duct's disabled/forbidden features lock currently configured modes/routing/channel/lists. */
+        FEATURES_LOCKED
     }
 
     public static boolean isDuctReplacementCandidate(ItemStack stack) {
@@ -131,9 +135,11 @@ public final class DuctReplaceHelper {
         }
 
         String currentLogicalId = ductBE.getLogicalDuctId();
-        // Already the target type: skip single-block replace; first Shift starts stage 2 (project), second does stage 3.
+        // Identical duct with no active replace session: normal placement (shift+click is no longer
+        // interpreted as a replace trigger); the project-convert chain continues only through an
+        // armed {@link DuctReplaceArm} session (stage 1 handled above).
         if (currentLogicalId.equals(newLogicalId)) {
-            return runStage2ProjectConvert(serverPlayer, serverLevel, pos, newLogicalId);
+            return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
         }
 
         ItemInteractionResult result = tryReplace(player, level, pos, ductBE, newLogicalId, hand);
@@ -141,8 +147,10 @@ public final class DuctReplaceHelper {
             DuctReplaceArm.arm(serverPlayer, serverLevel, pos, newLogicalId, 1);
             serverPlayer.displayClientMessage(
                     Component.translatable("another_dynamics.duct_replace.arm_project_hint"), true);
+            return result;
         }
-        return result;
+        // Replace rejected (incompatible / features locked): fall through to normal placement.
+        return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
     }
 
     private static ItemInteractionResult runStage2ProjectConvert(
@@ -348,8 +356,14 @@ public final class DuctReplaceHelper {
         int newModuleSlotCount = newDef.moduleSlotCount();
         for (Direction face : Direction.values()) {
             DuctFaceLanes lanes = ductBE.getFaceLanes(face);
-            if (countUsedModuleSlots(lanes) > newModuleSlotCount) {
+            int usedModules = countUsedModuleSlots(lanes);
+            if (usedModules > newModuleSlotCount) {
                 return Optional.of(CompatFail.MODULE_SLOTS);
+            }
+            // hasModule after replace (same-module-count heuristic used by the feature policy).
+            boolean hasModule = usedModules > 0;
+            if (featureUsageLocked(lanes, newDef, hasModule)) {
+                return Optional.of(CompatFail.FEATURES_LOCKED);
             }
             DuctModuleEffects.FilterSlotBonuses bonuses = DuctModuleEffects.filterSlotBonuses(ductBE, face);
             NodeMode nodeMode = lanes.nodeMode;
@@ -370,6 +384,56 @@ public final class DuctReplaceHelper {
             }
         }
         return Optional.empty();
+    }
+
+    /**
+     * True when any face keeps a mode/routing/channel/list the new duct's {@code disabled_features} /
+     * {@code forbidden_features} make unusable (replace is rejected instead of silently clamping).
+     */
+    private static boolean featureUsageLocked(DuctFaceLanes lanes, DuctDefinition newDef, boolean hasModule) {
+        NodeMode nodeMode = lanes.nodeMode;
+        if (!DuctFeaturePolicy.isModeUsable(newDef, nodeMode, hasModule)) {
+            return true;
+        }
+        DuctFaceNode[] laneNodes = {lanes.item, lanes.fluid, lanes.gas};
+        for (DuctFaceNode node : laneNodes) {
+            if (nodeMode.usesRouting()) {
+                if (!DuctFeaturePolicy.isRoutingUsable(newDef, node.routingMode, hasModule)
+                        || !DuctFeaturePolicy.isRoutingUsable(newDef, node.routingModeExtractor, hasModule)
+                        || !DuctFeaturePolicy.isRoutingUsable(newDef, node.routingModeRetriever, hasModule)) {
+                    return true;
+                }
+            }
+            if (!DuctFeaturePolicy.isUsable(newDef, DuctFeatureKeys.SPECIAL_CHANNEL, hasModule)
+                    && node.channelLetter != 1) {
+                return true;
+            }
+            if (scrubbedListLocked(newDef, hasModule, node.allowFilters)
+                    || scrubbedListLocked(newDef, hasModule, node.denyFilters)
+                    || scrubbedListLocked(newDef, hasModule, node.allowFiltersExtractor)
+                    || scrubbedListLocked(newDef, hasModule, node.denyFiltersExtractor)
+                    || scrubbedListLocked(newDef, hasModule, node.allowFiltersRetriever)
+                    || scrubbedListLocked(newDef, hasModule, node.denyFiltersRetriever)
+                    || scrubbedListLocked(newDef, hasModule, node.allowFiltersFilter)
+                    || scrubbedListLocked(newDef, hasModule, node.denyFiltersFilter)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** True when {@code scrubList} (policy clamp) would blank out a non-empty filter line. */
+    private static boolean scrubbedListLocked(DuctDefinition newDef, boolean hasModule, List<String> list) {
+        for (String line : list) {
+            if (line == null || line.isEmpty()) {
+                continue;
+            }
+            String fk = DuctFeatureKeys.filterSyntaxKey(line);
+            if (fk != null && !DuctFeaturePolicy.isUsable(newDef, fk, hasModule)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -494,6 +558,7 @@ public final class DuctReplaceHelper {
             case INCOMPATIBLE_TYPES -> "another_dynamics.duct_replace.incompatible_types";
             case MODULE_SLOTS -> "another_dynamics.duct_replace.module_slots_lost";
             case FILTER_SLOTS -> "another_dynamics.duct_replace.filter_slots_lost";
+            case FEATURES_LOCKED -> "another_dynamics.duct_replace.features_locked";
         };
     }
 
