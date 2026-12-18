@@ -30,6 +30,26 @@ public final class IskandertLibCompat {
         return ModList.get().isLoaded(MODID);
     }
 
+    /**
+     * True when the Unknown Flux API is actively used: a loaded mod claimed it via
+     * {@code UnknownFlux.markActivelyUsed()}, or the library config bypass is enabled.
+     * Reflective so the loader never hard-links iska_lib types.
+     */
+    public static boolean isUnknownFluxActivelyUsed() {
+        if (!isLoaded()) {
+            return false;
+        }
+        try {
+            Class<?> uf = Class.forName("net.unfamily.iskalib.flux.UnknownFlux");
+            Object result = uf.getMethod("isActivelyUsed").invoke(null);
+            return result instanceof Boolean b && b;
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            net.unfamily.another_dynamics.AnotherDynamicsMod.LOGGER.debug(
+                    "UnknownFlux actively-used lookup failed; treating as not used", e);
+            return false;
+        }
+    }
+
     public static void tickUnknownFlux(DuctBlockEntity be, ServerLevel level) {
         if (!isLoaded()) {
             return;

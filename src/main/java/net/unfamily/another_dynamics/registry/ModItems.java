@@ -27,6 +27,10 @@ public final class ModItems {
     public static final DeferredItem<Item> RESONANTING_CONDUCTOR =
             ITEMS.register("resonanting_conductor", () -> new Item(new Item.Properties()));
 
+    /** Crafting core for the Unknown Flux duct; creative visibility is UF-claim gated. */
+    public static final DeferredItem<Item> UNKNOWN_CONDUCTOR =
+            ITEMS.register("unknown_conductor", () -> new Item(new Item.Properties()));
+
     public static final DeferredItem<Item> ENDER_ACCELERANT =
             ITEMS.register("ender_accellerant", () -> new Item(new Item.Properties()));
 

@@ -2135,7 +2135,8 @@ public final class DuctBlockEntity extends AbstractDuctBlockEntity {
                 && dm != NodeMode.FILTERING_INSERTION
                 && dm != NodeMode.EXTRACTION_FILTERING
                 && dm != NodeMode.RETRIEVING
-                && dm != NodeMode.RETRIEVING_EXTRACTION) {
+                && dm != NodeMode.RETRIEVING_EXTRACTION
+                && dm != NodeMode.RETRIEVER_FILTER) {
             return;
         }
 

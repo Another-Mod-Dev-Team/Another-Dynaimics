@@ -528,7 +528,7 @@ final class DuctFilterItemRouting {
                 continue;
             }
             NodeMode donorMode = donorBe.getFaceLanes(donorFace).nodeMode;
-            if (donorMode == NodeMode.FILTERING_INSERTION
+            if ((donorMode == NodeMode.FILTERING_INSERTION || donorMode == NodeMode.RETRIEVER_FILTER)
                     && !donorBe.passesItemFilters(
                             donorFace,
                             probe,

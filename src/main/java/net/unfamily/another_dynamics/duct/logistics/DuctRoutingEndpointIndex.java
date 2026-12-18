@@ -33,11 +33,11 @@ public final class DuctRoutingEndpointIndex {
 
     /** Which pre-filtered raw list to build / fetch. */
     public enum EndpointRole {
-        /** Destinations for extract push: NONE, FILTERING_INSERTION, EXTRACTION_FILTERING. */
+        /** Destinations for extract push: NONE, FILTERING_INSERTION, EXTRACTION_FILTERING, RETRIEVER_FILTER (insertable). */
         EXTRACT_DEST,
         /** Stall / inbound delivery: extract set + RETRIEVING, RETRIEVING_EXTRACTION. */
         INBOUND_DEST,
-        /** Retriever donors: NONE, FILTERING_INSERTION. */
+        /** Retriever donors: NONE, FILTERING_INSERTION, RETRIEVER_FILTER (retrievable). */
         DONOR
     }
 
@@ -271,7 +271,8 @@ public final class DuctRoutingEndpointIndex {
             case EXTRACT_DEST ->
                     mode == NodeMode.NONE
                             || mode == NodeMode.FILTERING_INSERTION
-                            || mode == NodeMode.EXTRACTION_FILTERING;
+                            || mode == NodeMode.EXTRACTION_FILTERING
+                            || mode == NodeMode.RETRIEVER_FILTER;
             case INBOUND_DEST ->
                     mode == NodeMode.NONE
                             || mode == NodeMode.FILTERING_INSERTION
