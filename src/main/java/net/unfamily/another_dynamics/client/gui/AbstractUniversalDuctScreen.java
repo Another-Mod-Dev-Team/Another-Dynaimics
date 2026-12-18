@@ -797,14 +797,10 @@ public abstract class AbstractUniversalDuctScreen<M extends AbstractContainerMen
                 if (nm.isHybrid() && hybridPanel == HybridPanel.NONE) {
                     hybridPanel = (nm == NodeMode.EXTRACTION_FILTERING)
                         ? HybridPanel.EXTRACTOR
-                        : (nm == NodeMode.RETRIEVER_FILTER)
-                            ? HybridPanel.FILTERING
-                            : HybridPanel.RETRIEVER;
+                        : HybridPanel.RETRIEVER;
                     activeFilterBank = (hybridPanel == HybridPanel.EXTRACTOR)
                         ? DuctFaceNode.FilterBank.EXTRACTOR
-                        : (hybridPanel == HybridPanel.FILTERING)
-                            ? DuctFaceNode.FilterBank.FILTER
-                            : DuctFaceNode.FilterBank.RETRIEVER;
+                        : DuctFaceNode.FilterBank.RETRIEVER;
                     applySubViewVisibility();
                     return;
                 }
@@ -881,11 +877,9 @@ public abstract class AbstractUniversalDuctScreen<M extends AbstractContainerMen
                     menu.getSyncData().get(DuctMenuSync.NODE_MODE)
                 );
                 if (nm.isHybrid() && hybridPanel == HybridPanel.NONE) {
-                    hybridPanel = (nm == NodeMode.EXTRACTION_FILTERING)
+                    hybridPanel = (nm == NodeMode.EXTRACTION_FILTERING || nm == NodeMode.RETRIEVER_FILTER)
                         ? HybridPanel.FILTERING
-                        : (nm == NodeMode.RETRIEVER_FILTER)
-                            ? HybridPanel.FILTERING
-                            : HybridPanel.EXTRACTOR;
+                        : HybridPanel.EXTRACTOR;
                     activeFilterBank = (hybridPanel == HybridPanel.FILTERING)
                         ? DuctFaceNode.FilterBank.FILTER
                         : DuctFaceNode.FilterBank.EXTRACTOR;
@@ -2890,8 +2884,8 @@ public abstract class AbstractUniversalDuctScreen<M extends AbstractContainerMen
 
     /**
      * Whether the main numeric field edits insertion priority ({@link DuctMenuSync#PRIORITY}) vs extract/retrieve batch
-     * ({@link DuctMenuSync#AMOUNT_FIELD}). In {@link NodeMode#EXTRACTION_FILTERING}, the filtering sub-panel edits
-     * priority; the extractor sub-panel edits batch.
+     * ({@link DuctMenuSync#AMOUNT_FIELD}). In hybrid filtering sub-panels ({@code EXTRACTION_FILTERING} and
+     * {@code RETRIEVER_FILTER}), the filtering sub-panel edits priority; the other sub-panel edits batch.
      */
     private boolean amountFieldEditsPriority() {
         if (isEnergyOrHeatTransport()) {
@@ -2901,10 +2895,14 @@ public abstract class AbstractUniversalDuctScreen<M extends AbstractContainerMen
             menu.getSyncData().get(DuctMenuSync.NODE_MODE)
         );
         if (
-            nm == NodeMode.EXTRACTION_FILTERING &&
+            (nm == NodeMode.EXTRACTION_FILTERING || nm == NodeMode.RETRIEVER_FILTER) &&
             hybridPanel == HybridPanel.FILTERING
         ) {
             return true;
+        }
+        if (nm == NodeMode.RETRIEVER_FILTER) {
+            // Retriever sub-panel edits the retrieve batch, not priority.
+            return false;
         }
         return nm.usesInsertionPriorityField();
     }
@@ -6180,7 +6178,8 @@ public abstract class AbstractUniversalDuctScreen<M extends AbstractContainerMen
         }
         return nm == NodeMode.NONE
                 || nm == NodeMode.FILTERING_INSERTION
-                || (nm == NodeMode.EXTRACTION_FILTERING && hybridPanel == HybridPanel.FILTERING);
+                || (nm == NodeMode.EXTRACTION_FILTERING && hybridPanel == HybridPanel.FILTERING)
+                || (nm == NodeMode.RETRIEVER_FILTER && hybridPanel == HybridPanel.FILTERING);
     }
 
     private int syncedRoutingModeOrdinal(NodeMode nm) {
@@ -6481,6 +6480,17 @@ public abstract class AbstractUniversalDuctScreen<M extends AbstractContainerMen
                         "gui.another_dynamics.duct_node.hybrid.selector.filtering"
                     )
                 );
+            } else if (nm == NodeMode.RETRIEVER_FILTER) {
+                denyNavButton.setMessage(
+                    Component.translatable(
+                        "gui.another_dynamics.duct_node.hybrid.selector.retrieving"
+                    )
+                );
+                allowNavButton.setMessage(
+                    Component.translatable(
+                        "gui.another_dynamics.duct_node.hybrid.selector.filtering"
+                    )
+                );
             } else {
                 denyNavButton.setMessage(
                     Component.translatable(
@@ -6495,7 +6505,26 @@ public abstract class AbstractUniversalDuctScreen<M extends AbstractContainerMen
             }
             denyNavButton.active = true;
             allowNavButton.active = true;
-            if (nm == NodeMode.EXTRACTION_FILTERING) {
+            if (nm == NodeMode.RETRIEVER_FILTER) {
+                // Self-feed applies only to Extr/Filt; Retr/Filter leaves the center slot blank.
+                listLogicButton.setMessage(Component.empty());
+                listLogicButton.active = false;
+                listLogicButton.setTooltip(null);
+                denyNavButton.setTooltip(
+                    Tooltip.create(
+                        Component.translatable(
+                            "gui.another_dynamics.duct_node.hybrid.selector.retrieving.tooltip"
+                        )
+                    )
+                );
+                allowNavButton.setTooltip(
+                    Tooltip.create(
+                        Component.translatable(
+                            "gui.another_dynamics.duct_node.hybrid.selector.filtering.tooltip"
+                        )
+                    )
+                );
+            } else if (nm == NodeMode.EXTRACTION_FILTERING) {
                 boolean on = (menu.getSyncData().get(DuctMenuSync.SELF_FEED) != 0);
                 listLogicButton.setMessage(
                     Component.translatable(

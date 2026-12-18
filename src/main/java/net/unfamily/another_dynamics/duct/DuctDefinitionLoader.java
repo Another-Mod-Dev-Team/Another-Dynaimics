@@ -166,15 +166,22 @@ public final class DuctDefinitionLoader implements PreparableReloadListener {
                     activationCode = Optional.of(c.trim());
                 }
             }
-            // Optional top-level auto_surge forms: plain array like ["op_energy","zaps","unknown_flux"].
+            // Optional top-level auto_surge forms: plain array like ["op_energy","zaps"].
             // Built-in ducts do not declare op_energy/zaps; reserved for third-party datapacks.
+            // The unknown_flux form is no longer supported (native UF transport replaced it).
             java.util.LinkedHashSet<String> autoSurge = new java.util.LinkedHashSet<>();
             if (o.has("auto_surge") && o.get("auto_surge").isJsonArray()) {
                 for (JsonElement s : o.getAsJsonArray("auto_surge")) {
                     if (s.isJsonPrimitive()) {
                         String f = s.getAsString();
                         if (f != null && !f.isBlank()) {
-                            autoSurge.add(f.trim().toLowerCase(java.util.Locale.ROOT));
+                            String form = f.trim().toLowerCase(java.util.Locale.ROOT);
+                            if ("unknown_flux".equals(form)) {
+                                AnotherDynamicsMod.LOGGER.warn(
+                                        "auto_surge form 'unknown_flux' is not supported and will be ignored");
+                                continue;
+                            }
+                            autoSurge.add(form);
                         }
                     }
                 }
