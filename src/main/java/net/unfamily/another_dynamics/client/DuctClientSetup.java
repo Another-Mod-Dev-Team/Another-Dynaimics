@@ -66,6 +66,7 @@ public final class DuctClientSetup {
     @SubscribeEvent
     public static void onClientSetup(FMLClientSetupEvent event) {
         NeoForge.EVENT_BUS.addListener(DuctClientSetup::onDuctDefinitionsReloaded);
+        DuctRayRenderer.registerIfNeeded();
         event.enqueueWork(
                 () -> {
                     ItemProperties.register(

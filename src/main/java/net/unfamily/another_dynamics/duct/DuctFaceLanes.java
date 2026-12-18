@@ -103,13 +103,13 @@ public final class DuctFaceLanes {
     public RoutingMode energyRoutingModeExtractor = RoutingMode.ROUND_ROBIN;
     public RoutingMode energyRoutingModeRetriever = RoutingMode.ROUND_ROBIN;
     /** Per-face FE input buffer (external push / extract toward network). */
-    public int energyInputBufferFe;
+    public long energyInputBufferFe;
     /** Per-face FE output buffer (network insert / adjacent machine pull). */
-    public int energyOutputBufferFe;
+    public long energyOutputBufferFe;
     /** Max input buffer cap; 0 = AUTO (module-scaled network extract cap). */
-    public int energyExtractBufferLimitFe;
+    public long energyExtractBufferLimitFe;
     /** Max output buffer cap; 0 = AUTO (module-scaled network retrieve cap). */
-    public int energyInsertBufferLimitFe;
+    public long energyInsertBufferLimitFe;
     /** Last game time an energy ray was sent for this face (visual throttle; not persisted). */
     public long lastEnergyRayGameTime = -1L;
     /** Last ray destination duct pos for {@link #lastEnergyRayGameTime} (throttle per target, not persisted). */
@@ -295,10 +295,10 @@ public final class DuctFaceLanes {
     private CompoundTag saveCopierEnergyHeat(EnumSet<DuctTransportKind> ductKinds) {
         CompoundTag eh = new CompoundTag();
         if (ductKinds.contains(DuctTransportKind.ENERGY)) {
-            eh.putInt("EnergyInBuf", energyInputBufferFe);
-            eh.putInt("EnergyOutBuf", energyOutputBufferFe);
-            eh.putInt("EnergyLimEx", energyExtractBufferLimitFe);
-            eh.putInt("EnergyLimIn", energyInsertBufferLimitFe);
+            eh.putLong("EnergyInBufL", energyInputBufferFe);
+            eh.putLong("EnergyOutBufL", energyOutputBufferFe);
+            eh.putLong("EnergyLimExL", energyExtractBufferLimitFe);
+            eh.putLong("EnergyLimInL", energyInsertBufferLimitFe);
             eh.putByte("EnergyRt", (byte) energyRoutingMode.ordinal());
             eh.putByte("EnergyRtEx", (byte) energyRoutingModeExtractor.ordinal());
             eh.putByte("EnergyRtRe", (byte) energyRoutingModeRetriever.ordinal());
@@ -318,7 +318,13 @@ public final class DuctFaceLanes {
 
     private void loadCopierEnergyHeat(CompoundTag eh, EnumSet<DuctTransportKind> ductKinds) {
         if (ductKinds.contains(DuctTransportKind.ENERGY)) {
-            if (eh.contains("EnergyInBuf", Tag.TAG_INT)) {
+            if (eh.contains("EnergyInBufL", Tag.TAG_LONG)) {
+                energyInputBufferFe = eh.getLong("EnergyInBufL");
+                energyOutputBufferFe = eh.getLong("EnergyOutBufL");
+                energyExtractBufferLimitFe = eh.getLong("EnergyLimExL");
+                energyInsertBufferLimitFe = eh.getLong("EnergyLimInL");
+            } else if (eh.contains("EnergyInBuf", Tag.TAG_INT)) {
+                // Legacy int buffer migration (pre-long release worlds).
                 energyInputBufferFe = eh.getInt("EnergyInBuf");
                 energyOutputBufferFe = eh.getInt("EnergyOutBuf");
                 energyExtractBufferLimitFe = eh.getInt("EnergyLimEx");
@@ -378,10 +384,10 @@ public final class DuctFaceLanes {
         CompoundTag eh = new CompoundTag();
         eh.putInt("EnergyTicks", energyTicksUntilAction);
         eh.putInt("EnergyRr", energyRoundRobinCursor);
-        eh.putInt("EnergyInBuf", energyInputBufferFe);
-        eh.putInt("EnergyOutBuf", energyOutputBufferFe);
-        eh.putInt("EnergyLimEx", energyExtractBufferLimitFe);
-        eh.putInt("EnergyLimIn", energyInsertBufferLimitFe);
+        eh.putLong("EnergyInBufL", energyInputBufferFe);
+        eh.putLong("EnergyOutBufL", energyOutputBufferFe);
+        eh.putLong("EnergyLimExL", energyExtractBufferLimitFe);
+        eh.putLong("EnergyLimInL", energyInsertBufferLimitFe);
         eh.putByte("EnergyRt", (byte) energyRoutingMode.ordinal());
         eh.putByte("EnergyRtEx", (byte) energyRoutingModeExtractor.ordinal());
         eh.putByte("EnergyRtRe", (byte) energyRoutingModeRetriever.ordinal());
@@ -468,7 +474,13 @@ public final class DuctFaceLanes {
             CompoundTag eh = tag.getCompound(NBT_ENERGY_HEAT);
             energyTicksUntilAction = eh.getInt("EnergyTicks");
             energyRoundRobinCursor = eh.getInt("EnergyRr");
-            if (eh.contains("EnergyInBuf", Tag.TAG_INT)) {
+            if (eh.contains("EnergyInBufL", Tag.TAG_LONG)) {
+                energyInputBufferFe = eh.getLong("EnergyInBufL");
+                energyOutputBufferFe = eh.getLong("EnergyOutBufL");
+                energyExtractBufferLimitFe = eh.getLong("EnergyLimExL");
+                energyInsertBufferLimitFe = eh.getLong("EnergyLimInL");
+            } else if (eh.contains("EnergyInBuf", Tag.TAG_INT)) {
+                // Legacy int buffer migration (pre-long release worlds).
                 energyInputBufferFe = eh.getInt("EnergyInBuf");
                 energyOutputBufferFe = eh.getInt("EnergyOutBuf");
                 energyExtractBufferLimitFe = eh.getInt("EnergyLimEx");

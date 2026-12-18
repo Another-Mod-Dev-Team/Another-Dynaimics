@@ -5,6 +5,16 @@ import net.neoforged.neoforge.common.ModConfigSpec;
 public final class Config {
     private static final ModConfigSpec.Builder BUILDER = new ModConfigSpec.Builder();
 
+    /** Visual style for energy/heat/Unknown Flux transport rays. */
+    public enum RayRenderStyle {
+        /** Client translucent beams (default, cheap). */
+        BEAMS,
+        /** Legacy per-tick particle spawns (laggy, kept for compatibility). */
+        PARTICLES,
+        /** No visuals; the server also stops sending ray packets. */
+        OFF
+    }
+
     public static final ModConfigSpec.BooleanValue FILTER_SYNC_DEBUG;
     public static final ModConfigSpec.BooleanValue DUCT_TRANSIT_DEBUG;
     public static final ModConfigSpec.BooleanValue DUCT_ROUTING_DEBUG;
@@ -29,6 +39,13 @@ public final class Config {
 
     public static final ModConfigSpec.IntValue SEQUENTIAL_TASKS;
     public static final ModConfigSpec.IntValue SEQUENCE_STEP_COUNT;
+
+    /** Client/server visual style for energy/heat/Unknown Flux path rays. */
+    public static final ModConfigSpec.EnumValue<RayRenderStyle> RAY_RENDER_STYLE;
+
+    /** Energy form conversion rate fallbacks (used when the source mod exposes no rate method). */
+    public static final ModConfigSpec.LongValue ZAPS_FE_RATE_FALLBACK;
+    public static final ModConfigSpec.LongValue UNKNOWN_FLUX_FE_RATE_FALLBACK;
 
     static {
         BUILDER.comment("Developer diagnostics").push("dev");
@@ -126,6 +143,31 @@ public final class Config {
                                         + "(and Settings Copier Sequential Configure).")
                         .defineInRange("301_sequenceStepCount", 50, 1, Integer.MAX_VALUE);
         BUILDER.pop();
+
+        BUILDER.comment("Duct ray visuals (energy/heat/Unknown Flux)").push("rays");
+        RAY_RENDER_STYLE =
+                BUILDER.comment(
+                                "Visual style for energy/heat/Unknown Flux transport rays: "
+                                        + "BEAMS = client translucent beams (cheap, replaces particles), "
+                                        + "PARTICLES = legacy per-tick particle spawns (laggy), "
+                                        + "OFF = no visuals and the server stops sending ray packets.")
+                        .defineEnum("400_rayRenderStyle", RayRenderStyle.BEAMS);
+        BUILDER.pop();
+
+        BUILDER.comment("Energy form conversion fallback rates (auto_surge)").push("energy_conversion");
+        ZAPS_FE_RATE_FALLBACK =
+                BUILDER.comment(
+                                "FE per Zaps used when FTB Industrial Contraptions does not expose its "
+                                        + "conversion rate (ZapFEConversion.rate()). Only consulted for ducts "
+                                        + "whose declare_duct JSON declares auto_surge containing \"zaps\".")
+                        .defineInRange("500_zapsFeRateFallback", 4L, 1L, Long.MAX_VALUE);
+        UNKNOWN_FLUX_FE_RATE_FALLBACK =
+                BUILDER.comment(
+                                "FE per Unknown Flux used when the iskalib config does not define a rate. "
+                                        + "Only consulted for ducts whose declare_duct JSON declares auto_surge "
+                                        + "containing \"unknown_flux\".")
+                        .defineInRange("501_unknownFluxFeRateFallback", 1L, 1L, Long.MAX_VALUE);
+        BUILDER.pop();
     }
 
     static final ModConfigSpec SPEC = BUILDER.build();
@@ -169,6 +211,21 @@ public final class Config {
     /** Wall-clock floor in nanoseconds (discovery slices / minimum pulse time). */
     public static long ductJobTickBudgetNanos() {
         return Math.max(1L, DUCT_JOB_TICK_BUDGET_MS.get()) * 1_000_000L;
+    }
+
+    /** Configured ray visual style (BEAMS default; OFF also stops server ray packets). */
+    public static RayRenderStyle rayRenderStyle() {
+        return RAY_RENDER_STYLE.get();
+    }
+
+    /** FE-per-Zaps fallback when FTB IC exposes no rate method (auto_surge "zaps"). */
+    public static long zapsFeRateFallback() {
+        return ZAPS_FE_RATE_FALLBACK.get();
+    }
+
+    /** FE-per-Unknown-Flux fallback when iskalib exposes no rate (auto_surge "unknown_flux"). */
+    public static long unknownFluxFeRateFallback() {
+        return UNKNOWN_FLUX_FE_RATE_FALLBACK.get();
     }
 
     /**

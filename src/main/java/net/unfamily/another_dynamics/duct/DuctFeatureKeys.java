@@ -58,6 +58,7 @@ public final class DuctFeatureKeys {
             case RETRIEVING -> "list:retrieving:" + suffix;
             case EXTRACTION_FILTERING -> "list:extraction_filtering:" + hybridBankTag(bank) + ":" + suffix;
             case RETRIEVING_EXTRACTION -> "list:retrieving_extraction:" + hybridBankTag(bank) + ":" + suffix;
+            case RETRIEVER_FILTER -> "list:retriever_filter:" + hybridBankTag(bank) + ":" + suffix;
         };
     }
 

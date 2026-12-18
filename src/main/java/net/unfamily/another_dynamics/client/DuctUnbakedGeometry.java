@@ -61,7 +61,7 @@ public final class DuctUnbakedGeometry implements IUnbakedGeometry<DuctUnbakedGe
                 spriteGetter.apply(
                         new Material(
                                 InventoryMenu.BLOCK_ATLAS,
-                                ResourceLocation.fromNamespaceAndPath(AnotherDynamicsMod.MOD_ID, "block/nodes")));
+                                ResourceLocation.fromNamespaceAndPath(AnotherDynamicsMod.MOD_ID, "block/nodes_0")));
         // Force-stitch node_buffer.png into the same atlas, otherwise runtime lookup may yield the missing sprite.
         TextureAtlasSprite nodeBufferSprite =
                 spriteGetter.apply(

@@ -67,6 +67,9 @@ public final class ModuleDefinitionLoader {
             ModuleDefinition.ItemQuantityModifiers eq = parseQuantityFor(o, "energy");
             ModuleDefinition.ItemQuantityModifiers er = parseKeyedQuantityFor(o, "energy", "rate");
             ModuleDefinition.ItemQuantityModifiers es = parseKeyedQuantityFor(o, "energy", "speed");
+            ModuleDefinition.ItemQuantityModifiers oq = parseQuantityFor(o, "op_energy");
+            ModuleDefinition.ItemQuantityModifiers or_ = parseKeyedQuantityFor(o, "op_energy", "rate");
+            ModuleDefinition.ItemQuantityModifiers os_ = parseKeyedQuantityFor(o, "op_energy", "speed");
             ModuleDefinition.ItemQuantityModifiers hq = parseQuantityFor(o, "heat");
             ModuleDefinition.ItemQuantityModifiers hr = parseKeyedQuantityFor(o, "heat", "rate");
             ModuleDefinition.ItemQuantityModifiers hs = parseKeyedQuantityFor(o, "heat", "speed");
@@ -95,6 +98,9 @@ public final class ModuleDefinitionLoader {
                     eq,
                     er,
                     es,
+                    oq,
+                    or_,
+                    os_,
                     hq,
                     hr,
                     hs,

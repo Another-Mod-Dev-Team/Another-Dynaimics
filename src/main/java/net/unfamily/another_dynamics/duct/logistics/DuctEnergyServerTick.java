@@ -100,6 +100,8 @@ public final class DuctEnergyServerTick {
             }
             be.setChanged();
         }
+        // Auto-surge energy-form conversions (op_energy / zaps / unknown_flux), after the FE pass.
+        DuctAutoSurgeConversions.tickConversions(be, level);
     }
 
     /** Stall recovery: try to move buffered FE back into the network or to a neighbor. */
@@ -133,11 +135,11 @@ public final class DuctEnergyServerTick {
         if (ext == null || !ext.canReceive()) {
             return;
         }
-        int stored = Math.max(0, be.getFaceLanes(face).energyOutputBufferFe);
+        long stored = Math.max(0L, be.getFaceLanes(face).energyOutputBufferFe);
         if (stored <= 0) {
             return;
         }
-        int move = Math.min(want, stored);
+        int move = (int) Math.min(want, stored);
         move = Math.min(move, simulateMaxReceivable(ext, move));
         if (move <= 0) {
             return;
@@ -145,7 +147,7 @@ public final class DuctEnergyServerTick {
         DuctFaceLanes lanes = be.getFaceLanes(face);
         int inserted = ext.receiveEnergy(move, false);
         if (inserted > 0) {
-            lanes.energyOutputBufferFe = Math.max(0, lanes.energyOutputBufferFe - inserted);
+            lanes.energyOutputBufferFe = Math.max(0L, lanes.energyOutputBufferFe - inserted);
             be.setChanged();
             trySendEnergyRay(
                     level,
@@ -168,13 +170,15 @@ public final class DuctEnergyServerTick {
             return;
         }
         DuctFaceLanes lanes = be.getFaceLanes(face);
-        int cap = DuctModuleEffects.effectiveEnergyInputBufferCapFe(be, face, spec);
-        int stored = Math.max(0, lanes.energyInputBufferFe);
-        int free = Math.max(0, cap - stored);
+        long cap = DuctModuleEffects.effectiveEnergyInputBufferCapFe(be, face, spec);
+        long stored = Math.max(0L, lanes.energyInputBufferFe);
+        long free = Math.max(0L, cap - stored);
         if (free <= 0) {
             return;
         }
-        int want = Math.min(DuctModuleEffects.effectiveEnergyExtractPerAction(be, face, spec), free);
+        int want = (int) Math.min(
+                Math.min(DuctModuleEffects.effectiveEnergyExtractPerAction(be, face, spec), free),
+                Integer.MAX_VALUE);
         int canPull = simulateMaxExtractable(ext, want);
         if (canPull <= 0) {
             return;
@@ -194,11 +198,13 @@ public final class DuctEnergyServerTick {
             RoutingMode routing,
             DuctFaceNode node) {
         DuctFaceLanes sourceLanes = sourceBe.getFaceLanes(sourceFace);
-        int stored = sourceLanes.energyInputBufferFe;
+        long stored = sourceLanes.energyInputBufferFe;
         if (stored <= 0) {
             return;
         }
-        int want = Math.min(DuctModuleEffects.effectiveEnergyExtractPerAction(sourceBe, sourceFace, spec), stored);
+        int want = (int) Math.min(
+                Math.min(DuctModuleEffects.effectiveEnergyExtractPerAction(sourceBe, sourceFace, spec), stored),
+                Integer.MAX_VALUE);
         if (want <= 0) {
             return;
         }
@@ -282,23 +288,24 @@ public final class DuctEnergyServerTick {
         if (!(level.getBlockEntity(pick.ductPos()) instanceof DuctBlockEntity destBe)) {
             return false;
         }
-        int avail = Math.min(want, sourceLanes.energyInputBufferFe);
+        int avail = (int) Math.min(want, sourceLanes.energyInputBufferFe);
         if (avail <= 0) {
             return false;
         }
         int move = avail;
         IEnergyStorage ext = getExternalEnergyHandlerOnFace(level, destBe.getBlockPos(), pick.face());
         int extRecv = ext != null && ext.canReceive() ? simulateMaxReceivable(ext, move) : 0;
-        int outFree =
+        int outFree = (int) Math.min(
                 Math.max(
-                        0,
+                        0L,
                         DuctModuleEffects.effectiveEnergyOutputBufferCapFe(destBe, pick.face(), destBe.energyTransportSpec())
-                                - destBe.getFaceLanes(pick.face()).energyOutputBufferFe);
+                                - destBe.getFaceLanes(pick.face()).energyOutputBufferFe),
+                Integer.MAX_VALUE);
         int bufRecv = Math.min(move, outFree);
         if (extRecv <= 0 && bufRecv <= 0) {
             return false;
         }
-        int extracted = sourceBe.extractEnergyInputBuffer(sourceFace, move, false);
+        int extracted = (int) sourceBe.extractEnergyInputBuffer(sourceFace, move, false);
         if (extracted <= 0) {
             return false;
         }
@@ -345,9 +352,9 @@ public final class DuctEnergyServerTick {
         if (want <= 0) {
             return;
         }
-        int outCap = DuctModuleEffects.effectiveEnergyOutputBufferCapFe(retrieverBe, retrieverFace, spec);
-        int outStored = Math.max(0, retrieverLanes.energyOutputBufferFe);
-        int outFree = Math.max(0, outCap - outStored);
+        long outCap = DuctModuleEffects.effectiveEnergyOutputBufferCapFe(retrieverBe, retrieverFace, spec);
+        long outStored = Math.max(0L, retrieverLanes.energyOutputBufferFe);
+        int outFree = (int) Math.min(Math.max(0L, outCap - outStored), Integer.MAX_VALUE);
         if (outFree <= 0 && !canAcceptNetworkInsert(level, retrieverBe, retrieverFace, 1)) {
             return;
         }
@@ -432,7 +439,7 @@ public final class DuctEnergyServerTick {
         int left = extracted;
         int toOut = Math.min(left, outFree);
         if (toOut > 0) {
-            left -= retrieverBe.depositEnergyOutputBuffer(retrieverFace, toOut, false);
+            left -= Math.toIntExact(retrieverBe.depositEnergyOutputBuffer(retrieverFace, toOut, false));
         }
         if (left > 0) {
             IEnergyStorage ext = getExternalEnergyHandlerOnFace(level, retrieverPos, retrieverFace);
@@ -458,7 +465,7 @@ public final class DuctEnergyServerTick {
     private static int availableDonorEnergy(
             ServerLevel level, DuctBlockEntity donorBe, Direction donorFace, int maxWant) {
         DuctFaceLanes lanes = donorBe.getFaceLanes(donorFace);
-        int fromBuf = Math.min(maxWant, lanes.energyInputBufferFe);
+        int fromBuf = (int) Math.min(maxWant, lanes.energyInputBufferFe);
         if (fromBuf > 0) {
             return fromBuf;
         }
@@ -472,9 +479,9 @@ public final class DuctEnergyServerTick {
     private static int extractDonorEnergy(
             ServerLevel level, DuctBlockEntity donorBe, Direction donorFace, int maxExtract) {
         DuctFaceLanes lanes = donorBe.getFaceLanes(donorFace);
-        int fromBuf = Math.min(maxExtract, lanes.energyInputBufferFe);
+        int fromBuf = (int) Math.min(maxExtract, lanes.energyInputBufferFe);
         if (fromBuf > 0) {
-            return donorBe.extractEnergyInputBuffer(donorFace, fromBuf, false);
+            return (int) donorBe.extractEnergyInputBuffer(donorFace, fromBuf, false);
         }
         IEnergyStorage ext = getExternalEnergyHandlerOnFace(level, donorBe.getBlockPos(), donorFace);
         if (ext == null || !ext.canExtract()) {
@@ -488,7 +495,7 @@ public final class DuctEnergyServerTick {
     }
 
     private static boolean canAcceptNetworkInsert(ServerLevel level, DuctBlockEntity be, Direction face, int probe) {
-        int outCap = DuctModuleEffects.effectiveEnergyOutputBufferCapFe(be, face, be.energyTransportSpec());
+        long outCap = DuctModuleEffects.effectiveEnergyOutputBufferCapFe(be, face, be.energyTransportSpec());
         if (be.getFaceLanes(face).energyOutputBufferFe < outCap) {
             return true;
         }

@@ -540,23 +540,23 @@ public final class DuctModuleEffects {
     }
 
     /** Input (extract) buffer capacity; {@code limitFe == 0} uses {@link #effectiveEnergyExtractPerAction}. */
-    public static int effectiveEnergyInputBufferCapFe(
+    public static long effectiveEnergyInputBufferCapFe(
             DuctBlockEntity duct, Direction face, DuctEnergyTransportSpec spec) {
-        int lim = duct.getFaceLanes(face).energyExtractBufferLimitFe;
-        if (lim <= 0) {
-            return Math.max(1, effectiveEnergyExtractPerAction(duct, face, spec));
+        long lim = duct.getFaceLanes(face).energyExtractBufferLimitFe;
+        if (lim <= 0L) {
+            return Math.max(1L, effectiveEnergyExtractPerAction(duct, face, spec));
         }
-        return Math.max(1, lim);
+        return Math.max(1L, lim);
     }
 
     /** Output (insert) buffer capacity; {@code limitFe == 0} uses {@link #effectiveEnergyExtractPerAction}. */
-    public static int effectiveEnergyOutputBufferCapFe(
+    public static long effectiveEnergyOutputBufferCapFe(
             DuctBlockEntity duct, Direction face, DuctEnergyTransportSpec spec) {
-        int lim = duct.getFaceLanes(face).energyInsertBufferLimitFe;
-        if (lim <= 0) {
-            return Math.max(1, effectiveEnergyExtractPerAction(duct, face, spec));
+        long lim = duct.getFaceLanes(face).energyInsertBufferLimitFe;
+        if (lim <= 0L) {
+            return Math.max(1L, effectiveEnergyExtractPerAction(duct, face, spec));
         }
-        return Math.max(1, lim);
+        return Math.max(1L, lim);
     }
 
     /**

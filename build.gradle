@@ -154,6 +154,13 @@ dependencies {
     compileOnly "curse.maven:mekanism-268560:7621971"
     localRuntime "curse.maven:mekanism-268560:7621971"
 
+    // Draconic Evolution + Brandons Core (optional, 1.21.1): OP Energy (auto_surge "op_energy").
+    // compileOnly so AD compiles against IOPStorage; full jars only for local runtime testing.
+    compileOnly "curse.maven:brandons-core-231382:7130990"
+    compileOnly "curse.maven:draconic-evolution-223565:7584459"
+    localRuntime "curse.maven:brandons-core-231382:7130990"
+    localRuntime "curse.maven:draconic-evolution-223565:7584459"
+
     // Pipez (optional): filter import from upgrade data components; no compile-time API usage.
     localRuntime "curse.maven:pipez-443900:5609056"
     // PipezRetriever (optional, 1.21.1): retrieve mode sides when importing whole pipes.

@@ -42,6 +42,13 @@ public record ModuleDefinition(
         ItemQuantityModifiers energyRateModifiers,
         ItemQuantityModifiers energySpeedModifiers,
         /**
+         * OP Energy lane (Draconic Evolution, auto_surge "op_energy"): {@code affects[].for=op_energy.*}
+         * — parsed for datapack/KubeJS; no default JSON in the mod.
+         */
+        ItemQuantityModifiers opEnergyQuantityModifiers,
+        ItemQuantityModifiers opEnergyRateModifiers,
+        ItemQuantityModifiers opEnergySpeedModifiers,
+        /**
          * Mekanism heat lane: {@code affects[].for=heat.*} — parsed for datapack/KubeJS; no default JSON in the mod.
          */
         ItemQuantityModifiers heatQuantityModifiers,
@@ -59,6 +66,9 @@ public record ModuleDefinition(
                 1,
                 List.of(),
                 1,
+                ItemQuantityModifiers.none(),
+                ItemQuantityModifiers.none(),
+                ItemQuantityModifiers.none(),
                 ItemQuantityModifiers.none(),
                 ItemQuantityModifiers.none(),
                 ItemQuantityModifiers.none(),

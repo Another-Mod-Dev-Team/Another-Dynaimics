@@ -594,7 +594,7 @@ final class DuctFilterItemRouting {
             return false;
         }
         RoutingMode rm =
-                lanes.nodeMode == NodeMode.RETRIEVING_EXTRACTION
+                lanes.nodeMode == NodeMode.RETRIEVING_EXTRACTION || lanes.nodeMode == NodeMode.RETRIEVER_FILTER
                         ? node.routingModeRetriever
                         : lanes.nodeMode.isHybrid()
                                 ? node.routingModeExtractor

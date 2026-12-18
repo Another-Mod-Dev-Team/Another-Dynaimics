@@ -32,7 +32,8 @@ public final class DuctTargetSelector {
                 || m == NodeMode.FILTERING_INSERTION
                 || m == NodeMode.EXTRACTION_FILTERING
                 || m == NodeMode.RETRIEVING
-                || m == NodeMode.RETRIEVING_EXTRACTION;
+                || m == NodeMode.RETRIEVING_EXTRACTION
+                || m == NodeMode.RETRIEVER_FILTER;
     }
 
     public record ExtractionRouting(List<BlockPos> path, Direction destStorageFace) {}

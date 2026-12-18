@@ -350,16 +350,18 @@ public final class SettingsCopierVirtualSession {
         menuData.set(DuctMenuSync.TRANSPORT_KIND_COUNT, orderedKinds.size());
         menuData.set(DuctMenuSync.MENU_VIEW_LAYER, menuUiLayer);
         menuData.set(DuctMenuSync.TRANSPORT_ENABLED_MASK, lanes.transportEnabledMask);
-        menuData.set(DuctMenuSync.ENERGY_BUF_LIMIT_EXTRACT, lanes.energyExtractBufferLimitFe);
-        menuData.set(DuctMenuSync.ENERGY_BUF_LIMIT_INSERT, lanes.energyInsertBufferLimitFe);
-        menuData.set(DuctMenuSync.ENERGY_BUF_INPUT_STORED, lanes.energyInputBufferFe);
-        menuData.set(DuctMenuSync.ENERGY_BUF_OUTPUT_STORED, lanes.energyOutputBufferFe);
-        int inCap = lanes.energyExtractBufferLimitFe > 0
-                ? Math.max(1, lanes.energyExtractBufferLimitFe)
-                : Math.max(1, (int) Math.min(energySpec().clampedExtract(), Integer.MAX_VALUE));
-        int outCap = lanes.energyInsertBufferLimitFe > 0
-                ? Math.max(1, lanes.energyInsertBufferLimitFe)
-                : inCap;
+        menuData.set(DuctMenuSync.ENERGY_BUF_LIMIT_EXTRACT, (int) Math.min(lanes.energyExtractBufferLimitFe, Integer.MAX_VALUE));
+        menuData.set(DuctMenuSync.ENERGY_BUF_LIMIT_INSERT, (int) Math.min(lanes.energyInsertBufferLimitFe, Integer.MAX_VALUE));
+        menuData.set(DuctMenuSync.ENERGY_BUF_INPUT_STORED, (int) Math.min(lanes.energyInputBufferFe, Integer.MAX_VALUE));
+        menuData.set(DuctMenuSync.ENERGY_BUF_OUTPUT_STORED, (int) Math.min(lanes.energyOutputBufferFe, Integer.MAX_VALUE));
+        long inCapL = lanes.energyExtractBufferLimitFe > 0
+                ? Math.max(1L, lanes.energyExtractBufferLimitFe)
+                : Math.max(1L, energySpec().clampedExtract());
+        long outCapL = lanes.energyInsertBufferLimitFe > 0
+                ? Math.max(1L, lanes.energyInsertBufferLimitFe)
+                : inCapL;
+        int inCap = (int) Math.min(inCapL, Integer.MAX_VALUE);
+        int outCap = (int) Math.min(outCapL, Integer.MAX_VALUE);
         menuData.set(DuctMenuSync.ENERGY_BUF_INPUT_CAP, inCap);
         menuData.set(DuctMenuSync.ENERGY_BUF_OUTPUT_CAP, outCap);
         menuData.set(DuctMenuSync.SELF_FEED, n.selfFeed ? 1 : 0);
@@ -524,7 +526,8 @@ public final class SettingsCopierVirtualSession {
             NodeMode.FILTERING_INSERTION,
             NodeMode.RETRIEVING,
             NodeMode.EXTRACTION_FILTERING,
-            NodeMode.RETRIEVING_EXTRACTION
+            NodeMode.RETRIEVING_EXTRACTION,
+            NodeMode.RETRIEVER_FILTER
         };
         Optional<DuctDefinition> def = definition();
         int idx = 0;

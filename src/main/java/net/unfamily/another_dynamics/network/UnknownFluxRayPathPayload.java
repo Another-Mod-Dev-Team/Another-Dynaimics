@@ -11,9 +11,13 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.unfamily.another_dynamics.AnotherDynamicsMod;
 
-/** Path packet for Unknown Flux visual rays (library tinted hit particles on the client). */
+/**
+ * Path packet for Unknown Flux visual rays. Carries the duct-spec tint as ARGB so the client beam
+ * renderer matches the definition color; legacy particle style ignores alpha scaling.
+ */
 public record UnknownFluxRayPathPayload(
         List<BlockPos> ductPath,
+        int argb,
         @org.jetbrains.annotations.Nullable Direction sourceAttachFace,
         @org.jetbrains.annotations.Nullable Direction destAttachFace)
         implements CustomPacketPayload {
@@ -29,6 +33,7 @@ public record UnknownFluxRayPathPayload(
                         for (int i = 0; i < n; i++) {
                             BlockPos.STREAM_CODEC.encode(buf, path.get(i));
                         }
+                        buf.writeInt(p.argb());
                         writeFace(buf, p.sourceAttachFace());
                         writeFace(buf, p.destAttachFace());
                     },
@@ -39,9 +44,10 @@ public record UnknownFluxRayPathPayload(
                         for (int i = 0; i < n; i++) {
                             path.add(BlockPos.STREAM_CODEC.decode(buf));
                         }
+                        int argb = buf.readInt();
                         Direction srcFace = readFace(buf);
                         Direction dstFace = readFace(buf);
-                        return new UnknownFluxRayPathPayload(List.copyOf(path), srcFace, dstFace);
+                        return new UnknownFluxRayPathPayload(List.copyOf(path), argb, srcFace, dstFace);
                     });
 
     private static void writeFace(RegistryFriendlyByteBuf buf, @org.jetbrains.annotations.Nullable Direction face) {
