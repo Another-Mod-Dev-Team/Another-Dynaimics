@@ -130,6 +130,7 @@ Another Dynamics adds a unified logistics duct network (items, fluids, energy, h
     type="optional"
     ordering="AFTER"
     side="BOTH"
+    versionRange="[1.15.0.0.0,)"
 
 [[dependencies.${mod_id}]]
     modId="mekanism"
