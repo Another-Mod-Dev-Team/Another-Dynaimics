@@ -183,6 +183,15 @@ dependencies {
     // Construction Sticks (optional).
     // localRuntime "curse.maven:construction-sticks-1156098:<26.x-fileId>"
 
+    // Functional Storage + Storage Drawers (optional): drawers-at-zero insert probe regression testing.
+    // Titanium is required by Functional Storage at runtime.
+    compileOnly "curse.maven:functional-storage-556861:9896865"
+    compileOnly "curse.maven:titanium-287342:10306885"
+    localRuntime "curse.maven:functional-storage-556861:9896865"
+    localRuntime "curse.maven:titanium-287342:10306885"
+    compileOnly "curse.maven:storage-drawers-223852:8915908"
+    localRuntime "curse.maven:storage-drawers-223852:8915908"
+
     // GuideME (optional): in-game guidebook. API for compile; full jar for local runs only.
     compileOnly "org.appliedenergistics:guideme:${guideme_version}:api"
     localRuntime "org.appliedenergistics:guideme:${guideme_version}"
