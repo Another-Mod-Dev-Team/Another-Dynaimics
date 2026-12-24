@@ -9,4 +9,4 @@
 
 ## License
 
-All code, documentation, and assets in this repository are licensed under the [MIT License](LICENSE.md), unless otherwise specified.
+All code, documentation, and assets in this repository are licensed under the [MIT License](LICENSE.md).
