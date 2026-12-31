@@ -182,13 +182,17 @@ public final class DuctRayRenderer {
         MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
         // Custom QUADS beam type: depth-tested without debug z-layering so beams hide behind
         // blocks like the particles did and stay inside the duct bore.
-        VertexConsumer consumer = buffers.getBuffer(BEAM);
+        // Iris does not map custom beam shaders; lightning is POSITION_COLOR QUADS and is overridden.
+        RenderType beamType = IrisShaderCompat.isShaderPackInUse() ? RenderType.lightning() : BEAM;
+        VertexConsumer consumer = buffers.getBuffer(beamType);
         // Half thickness of the square section, derived from the fixed beam thickness constant.
         float h = BEAM_THICKNESS / 2.0f;
 
         try {
             drawMerged(pose, consumer, live, now, h);
-            buffers.endBatch(BEAM);
+            buffers.endBatch(beamType);
+        } catch (Throwable ignored) {
+            // Shader-pack pipelines can reject overlay draws; never crash the client.
         } finally {
             poseStack.popPose();
         }
