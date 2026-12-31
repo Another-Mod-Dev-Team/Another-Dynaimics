@@ -180,10 +180,12 @@ public final class DuctRayRenderer {
         PoseStack.Pose pose = poseStack.last();
 
         MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
-        // Custom QUADS beam type: depth-tested without debug z-layering so beams hide behind
-        // blocks like the particles did and stay inside the duct bore.
-        // Iris does not map custom beam shaders; lightning is POSITION_COLOR QUADS and is overridden.
-        RenderType beamType = IrisShaderCompat.isShaderPackInUse() ? RenderType.lightning() : BEAM;
+        // Custom QUADS beam type: depth-tested without depth write or cull, so every tube wall
+        // stays visible and translucent faces do not occlude each other. Iris 1.21.1 overrides
+        // GameRenderer.getPositionColorShader(), so this POSITION_COLOR type is already shaded.
+        // Vanilla lightning() is a poor fallback: it culls back faces, writes depth, and draws
+        // into the weather target.
+        RenderType beamType = BEAM;
         VertexConsumer consumer = buffers.getBuffer(beamType);
         // Half thickness of the square section, derived from the fixed beam thickness constant.
         float h = BEAM_THICKNESS / 2.0f;
@@ -440,9 +442,9 @@ public final class DuctRayRenderer {
                 // Faces perpendicular to X, spanning full Z width.
                 addQuad(pose, consumer, px, dy0, pz, px, dy1, pz, px, dy1, mz, px, dy0, mz, red, green, blue, alpha);
                 addQuad(pose, consumer, mx, dy0, pz, mx, dy1, pz, mx, dy1, mz, mx, dy0, mz, red, green, blue, alpha);
-                // Faces perpendicular to Z, spanning full X width.
-                addQuad(pose, consumer, px, dy0, pz, mx, dy0, pz, mx, dy0, mz, px, dy0, mz, red, green, blue, alpha);
-                addQuad(pose, consumer, px, dy1, pz, mx, dy1, pz, mx, dy1, mz, px, dy1, mz, red, green, blue, alpha);
+                // Faces perpendicular to Z, spanning full X width along the tube.
+                addQuad(pose, consumer, px, dy0, pz, mx, dy0, pz, mx, dy1, pz, px, dy1, pz, red, green, blue, alpha);
+                addQuad(pose, consumer, px, dy0, mz, px, dy1, mz, mx, dy1, mz, mx, dy0, mz, red, green, blue, alpha);
             }
             default -> {
                 // Z-aligned: cross-section offsets on X/Y.
